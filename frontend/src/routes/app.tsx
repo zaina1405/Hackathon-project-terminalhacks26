@@ -2,9 +2,9 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { Mic, MessageCircleQuestion, Target, Paperclip, FileText, X, BookOpen } from "lucide-react";
+import { Mic, MessageCircleQuestion, Target, Paperclip, FileText, X, BookOpen, Smile, GraduationCap } from "lucide-react";
 import { Duck } from "@/components/app/Duck";
-import { startSession, type StartMode } from "@/lib/api";
+import { startSession, type Persona, type StartMode } from "@/lib/api";
 
 export const Route = createFileRoute("/app")({
   head: () => ({
@@ -26,11 +26,17 @@ const how = [
   { icon: Target, title: "Get your score", body: "Accuracy, completeness and your own words quoted where gaps showed." },
 ];
 
+const personas: { id: Persona; icon: typeof Smile; title: string; body: string }[] = [
+  { id: "kid", icon: Smile, title: "Curious kid", body: "Simple, blunt questions. Good for the basics." },
+  { id: "professor", icon: GraduationCap, title: "Skeptical professor", body: "Presses on definitions and evidence. Harder." },
+];
+
 function Dashboard() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const [persona, setPersona] = useState<Persona>("kid");
   const [drag, setDrag] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const addFiles = (list: FileList) => setFiles((x) => [...x, ...Array.from(list)].slice(0, 10));
@@ -39,7 +45,7 @@ function Dashboard() {
     mutationFn: (mode: StartMode) => {
       const t = text.trim();
       const long = t.length > 120 || t.includes("\n");
-      return startSession({ mode, files, topic: long ? "" : t, ...(long ? { notes: t } : {}) });
+      return startSession({ mode, files, persona, topic: long ? "" : t, ...(long ? { notes: t } : {}) });
     },
     onSuccess: (r) => {
       sessionStorage.setItem(`opening:${r.session_id}`, r.student_message);
@@ -86,6 +92,27 @@ function Dashboard() {
                   <span className="hidden text-xs text-muted-foreground sm:inline">Slides, PDFs, docs, chapters, images</span>
                 </div>
                 {drag && <div className="pointer-events-none absolute inset-0 grid place-items-center rounded-2xl bg-primary/10 font-bold text-primary">Drop to add</div>}
+              </div>
+
+              <p className="mt-5 text-sm font-medium">Who's listening?</p>
+              <div role="radiogroup" aria-label="Sam's persona" className="mt-2 grid gap-3 sm:grid-cols-2">
+                {personas.map((p) => {
+                  const active = persona === p.id;
+                  return (
+                    <button key={p.id} type="button" role="radio" aria-checked={active} onClick={() => setPersona(p.id)}
+                      className={cn("flex items-start gap-3 rounded-2xl border p-3 text-left transition",
+                        active ? "border-primary bg-primary/10" : "border-border bg-secondary/40 hover:border-primary/40")}>
+                      <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl",
+                        active ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground")}>
+                        <p.icon className="size-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-bold">{p.title}</span>
+                        <span className="block text-xs text-muted-foreground">{p.body}</span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
 
               <p className="mt-5 text-sm font-medium">How do you want to start?</p>

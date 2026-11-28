@@ -2,6 +2,7 @@
 // Set VITE_API_URL to the backend URL. Without it, an in-browser mock is used.
 export type Phase = "learning" | "quiz" | "finished";
 export type Channel = "web" | "voiceos";
+export type Persona = "kid" | "professor";
 
 export interface StudentReply { session_id: string; student_message: string; turn_count: number; phase: Phase }
 export interface Gap { quote: string; issue: string; fix: string }
@@ -13,6 +14,8 @@ export interface Turn { role: "teacher" | "student"; text: string; at: string }
 export interface Session {
   session_id: string; topic: string; source_material: string | null; channel: Channel;
   phase: Phase; turns: Turn[]; score: ScoreReport | null; created_at: string;
+  /** Optional so older mocked sessions still typecheck. */
+  persona?: Persona; mode?: StartMode; hint_level?: number;
 }
 
 const BASE = (import.meta.env["VITE_API_URL"] as string | undefined)?.replace(/\/$/, "");
@@ -37,6 +40,14 @@ const lines = [
   "Okay quiz time! Can you explain the main steps again, in order?",
   "What's the most common mistake people make with this?",
 ];
+const professorLines = [
+  "Define your terms. What exactly do you mean?",
+  "That's a claim. What's the mechanism behind it?",
+  "You're being hand-wavy. Which part does the actual work?",
+  "Give me a case where that breaks down.",
+  "How confident are you in that, and why?",
+  "Summarise the argument in one sentence.",
+];
 const now = () => new Date().toISOString();
 const delay = () => new Promise((r) => setTimeout(r, 600));
 function mockReply(s: Session, msg: string): StudentReply {
@@ -45,7 +56,7 @@ function mockReply(s: Session, msg: string): StudentReply {
 }
 
 export type StartMode = "learn" | "teach";
-export interface StartInput { topic: string; notes?: string; files?: File[]; mode: StartMode }
+export interface StartInput { topic: string; notes?: string; files?: File[]; mode: StartMode; persona: Persona }
 /** Opening reply. In "learn" mode the backend also returns a short lesson to read before teaching. */
 export interface StartReply extends StudentReply { lesson?: { title: string; points: string[] } }
 
@@ -65,6 +76,7 @@ export async function startSession(input: StartInput): Promise<StartReply> {
   if (BASE) {
     const body = new FormData();
     body.set("topic", topic); body.set("mode", input.mode); body.set("channel", "web");
+    body.set("persona", input.persona);
     if (input.notes) body.set("source_material", input.notes);
     input.files?.forEach((f) => body.append("files", f));
     const res = await fetch(`${BASE}/sessions`, { method: "POST", body });
@@ -74,7 +86,7 @@ export async function startSession(input: StartInput): Promise<StartReply> {
   await delay();
   const material = [input.notes ?? "", await readText(input.files ?? [])].join("\n\n").trim();
   const id = Math.random().toString(16).slice(2, 14);
-  const s: Session = { session_id: id, topic, source_material: material || null, channel: "web", phase: "learning", turns: [], score: null, created_at: now() };
+  const s: Session = { session_id: id, topic, source_material: material || null, channel: "web", phase: "learning", turns: [], score: null, created_at: now(), persona: input.persona, mode: input.mode, hint_level: 0 };
   mockSessions.set(id, s);
   const pts = keyPoints(material);
   const focus = pts[0] ?? `the single most important idea in ${topic}`;
@@ -97,9 +109,40 @@ export async function teach(id: string, text: string): Promise<StudentReply> {
   const s = mockSessions.get(id);
   if (!s) throw new Error("Session not found");
   s.turns.push({ role: "teacher", text, at: now() });
+  s.hint_level = 0;
   const n = s.turns.filter((t) => t.role === "teacher").length;
   if (n >= 4) s.phase = "quiz";
-  return mockReply(s, lines[(n - 1) % lines.length] ?? "Tell me more!");
+  const pool = s.persona === "professor" ? professorLines : lines;
+  return mockReply(s, pool[(n - 1) % pool.length] ?? "Tell me more!");
+}
+
+export interface HintReply {
+  session_id: string; level: number; kind: "nudge" | "hint" | "reveal";
+  hint: string; turn_count: number; phase: Phase;
+}
+
+const mockHints: Record<number, string> = {
+  1: "Hmm, I'm not following. What's the first thing that has to happen?",
+  2: "I think there's a step you skipped. What are the main pieces, in order?",
+  3: "Let me try: the main parts each do one job, in order. Did I get that right?",
+};
+
+/** Escalating hint: 1 nudge, 2 the missing concept, 3 the answer. Resets when you teach again. */
+export async function hint(id: string): Promise<HintReply> {
+  if (BASE) return http(`/sessions/${id}/hint`, { method: "POST" });
+  await delay();
+  const s = mockSessions.get(id);
+  if (!s) throw new Error("Session not found");
+  const level = Math.min((s.hint_level ?? 0) + 1, 3);
+  s.hint_level = level;
+  const text = mockHints[level] ?? mockHints[3]!;
+  s.turns.push({ role: "student", text, at: now() });
+  return {
+    session_id: id, level, hint: text,
+    kind: level === 1 ? "nudge" : level === 2 ? "hint" : "reveal",
+    turn_count: s.turns.filter((t) => t.role === "teacher").length,
+    phase: s.phase,
+  };
 }
 
 export async function finish(id: string): Promise<ScoreReport> {

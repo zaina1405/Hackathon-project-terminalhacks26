@@ -1,12 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, Square, Send, Flag, Volume2, VolumeX, Keyboard, PanelRightClose, PanelRightOpen, PencilLine } from "lucide-react";
+import { Mic, Square, Send, Flag, Volume2, VolumeX, Keyboard, PanelRightClose, PanelRightOpen, PencilLine, Lightbulb } from "lucide-react";
 import { Whiteboard } from "@/components/app/Whiteboard";
 import { Duck, type DuckMood } from "@/components/app/Duck";
 import { Transcript } from "@/components/app/Transcript";
 import { cn } from "@/lib/utils";
-import { finish, getSession, teach, type Phase, type Turn } from "@/lib/api";
+import { finish, getSession, hint, teach, type Phase, type Turn } from "@/lib/api";
 
 export const Route = createFileRoute("/teach/$sessionId")({
   head: () => ({
@@ -50,6 +50,7 @@ function Teach() {
   const [panel, setPanel] = useState(true);
   const [board, setBoard] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
+  const [hintLevel, setHintLevel] = useState(0);
   const rec = useRef<Recognition | null>(null);
   const captionRef = useRef("");
   const bottom = useRef<HTMLDivElement>(null);
@@ -94,8 +95,18 @@ function Teach() {
     onMutate: (t) => setTurns((x) => [...x, { role: "teacher", text: t, at: nowIso() }]),
     onSuccess: (r) => {
       setPhase(r.phase);
+      setHintLevel(0);
       setTurns((x) => [...x, { role: "student", text: r.student_message, at: nowIso() }]);
       speak(r.student_message);
+    },
+  });
+  const askHint = useMutation({
+    mutationFn: () => hint(sessionId),
+    onSuccess: (r) => {
+      setHintLevel(r.level);
+      setPhase(r.phase);
+      setTurns((x) => [...x, { role: "student", text: r.hint, at: nowIso() }]);
+      speak(r.hint);
     },
   });
   const done = useMutation({
@@ -247,6 +258,13 @@ function Teach() {
             </button>
           )}
           <p className="mt-4 text-sm text-muted-foreground">{status}</p>
+          <button onClick={() => askHint.mutate()} disabled={send.isPending || askHint.isPending || done.isPending}
+            className="mt-3 inline-flex items-center gap-2 rounded-xl bg-secondary px-4 py-2 text-sm font-medium transition hover:bg-secondary/70 disabled:opacity-40"
+            title="Each hint goes one step further: a nudge, the missing idea, then the answer.">
+            <Lightbulb className="size-4 text-accent" />
+            {askHint.isPending ? "Sam is thinking…" : hintLevel ? `Hint ${hintLevel} of 3 — ask again for more` : "Stuck? Ask for a hint"}
+          </button>
+          {askHint.error && <p className="mt-2 text-sm text-destructive">Couldn't get a hint: {askHint.error.message}</p>}
           {micError && <p className="mt-2 text-sm text-destructive">{micError}</p>}
           {send.error && <p className="mt-2 text-sm text-destructive">Sam didn't hear that: {send.error.message}</p>}
           {done.error && <p className="mt-2 text-sm text-destructive">Couldn't grade yet: {done.error.message}</p>}
