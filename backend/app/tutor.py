@@ -89,7 +89,7 @@ def student_reply(session: Session) -> str:
 
     phase_text = prompts.QUIZ_PHASE if session.phase == "quiz" else prompts.LEARNING_PHASE
     system = prompts.STUDENT_SYSTEM.format(
-        persona=prompts.persona_prompt(session.persona),
+        persona=prompts.persona_prompt(session.persona, session.personality, session.level),
         topic=session.topic,
         source_block=prompts.source_block(session.source_material),
         phase=session.phase,
@@ -109,7 +109,7 @@ def hint(session: Session, level: int) -> str:
 
     kind = HINT_KINDS[level]
     system = prompts.HINT_SYSTEM.format(
-        persona=prompts.persona_prompt(session.persona),
+        persona=prompts.persona_prompt(session.persona, session.personality, session.level),
         topic=session.topic,
         level=level,
         kind_instructions=prompts.HINT_KIND_INSTRUCTIONS[kind],

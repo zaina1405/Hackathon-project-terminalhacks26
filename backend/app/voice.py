@@ -172,3 +172,51 @@ async def finish_and_score(ctx: Context) -> str:
         f"Preparedness score: {report['overall']} out of 100. {report['summary']} "
         f"{review}The full report is in the web app."
     )
+
+
+async def _get(path: str) -> dict | None:
+    """GET from the API. Returns None on 404 so tools can say something friendly."""
+    try:
+        async with _client() as client:
+            response = await client.get(path)
+    except httpx.TransportError as e:
+        raise RuntimeError("Can't reach the tutor. Is the backend running?") from e
+    if response.status_code == 404:
+        return None
+    if response.is_error:
+        raise RuntimeError("The tutor hit an error. Try again.")
+    return response.json()
+
+
+@mcp.tool()
+async def switch_persona(persona: str, ctx: Context) -> str:
+    """Switch who Sam is in the middle of a session. Call this when the user says things
+    like "be a professor", "go deeper", "push me harder" (persona "professor") or
+    "explain it like I'm five", "be a kid" (persona "kid")."""
+    current = _current(ctx) or "current"
+    choice = _choice(persona, ("kid", "professor"))
+    await _post(f"/sessions/{current}/persona", {"persona": choice}, ctx)
+    if choice == "professor":
+        return "Okay, Professor Sam here. I'll push harder from now on."
+    return "Okay, I'm Sam the curious kid again. Keep it simple for me!"
+
+
+@mcp.tool()
+async def get_last_score() -> str:
+    """Read out the user's most recent preparedness score. Call this when the user asks
+    "what was my score", "how did I do last time", or "read my report"."""
+    report = await _get("/sessions/latest/score")
+    if report is None:
+        return "There's no score yet. Teach Sam a topic and say end session to get one."
+    gaps = "; ".join(g["issue"] for g in report["gaps"][:3])
+    review = f" Things to review: {gaps}." if gaps else ""
+    return f"Your last score was {report['overall']} out of 100. {report['summary']}{review}"
+
+
+@mcp.tool()
+async def quiz_me_on_gaps(ctx: Context) -> str:
+    """Start a quiz on what the user got wrong last time. Call this when the user says
+    "quiz me on what I missed", "review my gaps", or "test me on my mistakes"."""
+    reply = await _post("/sessions/latest/quiz-gaps")
+    _sessions[_key(ctx)] = reply["session_id"]
+    return reply["student_message"]

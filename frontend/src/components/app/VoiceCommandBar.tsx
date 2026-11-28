@@ -2,7 +2,7 @@ import { Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export const SESSION_COMMANDS = ["draw it", "quiz me", "show Sam's brain", "show my report", "teach it again", "end session"];
+export const SESSION_COMMANDS = ["give me a hint", "draw it", "quiz me", "show Sam's brain", "show my report", "teach it again", "end session"];
 
 /** Persistent command hints, a clear listening indicator and the last command heard. */
 export function VoiceCommandBar({ listening, available, busy, onMic, heard, commands = SESSION_COMMANDS, handsFree, onHandsFree, problem }: {
@@ -15,7 +15,7 @@ export function VoiceCommandBar({ listening, available, busy, onMic, heard, comm
       <div className="flex shrink-0 items-center gap-2">
         <span role="status" className={cn("inline-flex items-center gap-1.5 font-medium", listening && "text-foreground")}>
           <span className={cn("size-2 rounded-full", listening ? "animate-pulse bg-missed" : available ? "bg-covered" : "bg-muted-foreground")} aria-hidden />
-          {listening ? "Listening…" : available ? "Mic ready" : "Voice unavailable · type commands"}
+          {listening ? "Listening…" : available ? "Mic ready" : "Talk through VoiceOS, or type here"}
         </span>
         {available && <Button type="button" variant={listening ? "default" : "ghost"} size="icon" className="size-8" disabled={busy} onClick={onMic} aria-label={listening ? "Stop listening" : "Listen for voice commands"}>{listening ? <Square /> : <Mic />}</Button>}
       </div>

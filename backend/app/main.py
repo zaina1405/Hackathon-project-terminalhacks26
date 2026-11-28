@@ -17,6 +17,7 @@ from . import config, store, tutor, uploads, voice
 from .schemas import (
     MAX_SOURCE_CHARS,
     HintReply,
+    PersonaRequest,
     ScoreReport,
     Session,
     StartReply,
@@ -78,6 +79,8 @@ _START_FIELDS = {
     "channel": {"type": "string", "enum": ["web", "voiceos"], "default": "web"},
     "persona": {"type": "string", "enum": ["kid", "professor"], "default": "kid"},
     "mode": {"type": "string", "enum": ["learn", "teach"], "default": "teach"},
+    "personality": {"type": "string", "enum": ["curious", "goofy", "skeptic", "shy", "examiner"]},
+    "level": {"type": "string", "enum": ["kid", "highschool", "college", "senior"]},
 }
 
 # /sessions takes JSON or a form, so FastAPI cannot infer the body from the signature.
@@ -112,8 +115,17 @@ def _teacher_turns(session: Session) -> int:
     return sum(1 for turn in session.turns if turn.role == "teacher")
 
 
+CURRENT_IDS = ("current", "latest")
+MAX_RECENT = store.MAX_SESSIONS
+
+
 def _get_or_404(session_id: str) -> Session:
-    session = store.get(session_id)
+    # "current" means the newest session, so a voice assistant never has to say an id.
+    if session_id in CURRENT_IDS:
+        newest = store.recent(1)
+        session = newest[0] if newest else None
+    else:
+        session = store.get(session_id)
     if session is None:
         raise HTTPException(404, "Session not found")
     return session
@@ -148,9 +160,11 @@ async def _start_body(request: Request) -> StartSessionRequest:
                 "topic": form.get("topic") or "",
                 "source_material": uploads.combine(notes if isinstance(notes, str) else None, file_text),
                 "channel": form.get("channel") or "web",
-                "persona": form.get("persona") or "kid",
                 "mode": form.get("mode") or "teach",
             }
+            for field in ("persona", "personality", "level"):
+                if form.get(field):
+                    data[field] = form.get(field)
         else:
             data = await request.json()
         return StartSessionRequest.model_validate(data)
@@ -164,7 +178,9 @@ async def _start_body(request: Request) -> StartSessionRequest:
 async def start_session(request: Request) -> StartReply:
     """Start teaching a topic. Returns Sam's opening line, plus a short lesson in "learn" mode."""
     body = await _start_body(request)
-    session = store.create(body.topic, body.source_material, body.channel, body.persona, body.mode)
+    session = store.create(
+        body.topic, body.source_material, body.channel, body.persona, body.mode, body.personality, body.level
+    )
     try:
         if body.mode == "learn":
             session.lesson = await run_in_threadpool(tutor.lesson, session)
@@ -238,6 +254,62 @@ def finish(session_id: str) -> ScoreReport:
     session.score = tutor.score(session)
     session.phase = "finished"
     return session.score
+
+
+@app.post("/sessions/{session_id}/persona", response_model=Session)
+def switch_persona(session_id: str, body: PersonaRequest) -> Session:
+    """Switch Sam's persona, personality or level mid-session. Takes effect from the next reply."""
+    session = _get_or_404(session_id)
+    for field in ("persona", "personality", "level"):
+        value = getattr(body, field)
+        if value is not None:
+            setattr(session, field, value)
+    if body.personality in ("skeptic", "examiner") and body.persona is None:
+        session.persona = "professor"
+    return session
+
+
+@app.get("/sessions/{session_id}/score", response_model=ScoreReport)
+def get_score(session_id: str) -> ScoreReport:
+    """The score of a finished session. With "latest", the newest session that has a score."""
+    if session_id in CURRENT_IDS:
+        scored = next((s for s in store.recent(MAX_RECENT) if s.score is not None), None)
+        if scored is None:
+            raise HTTPException(404, "No scored session yet")
+        return scored.score
+    session = _get_or_404(session_id)
+    if session.score is None:
+        raise HTTPException(404, "This session hasn't been scored yet")
+    return session.score
+
+
+@app.post("/sessions/{session_id}/quiz-gaps", response_model=StartReply)
+def quiz_gaps(session_id: str) -> StartReply:
+    """"Quiz me on what I missed": start a new session on the same topic, focused on the gaps."""
+    if session_id in CURRENT_IDS:
+        source = next((s for s in store.recent(MAX_RECENT) if s.score is not None), None)
+        if source is None:
+            raise HTTPException(404, "No scored session yet. Finish a session first.")
+    else:
+        source = _get_or_404(session_id)
+        if source.score is None:
+            raise HTTPException(409, "Finish this session before quizzing the gaps")
+    gaps = source.score.gaps
+    focus = "\n".join(f"- {g.issue} Correct idea: {g.fix}" for g in gaps) or "- Review the main ideas again."
+    material = f"Review focus: the user missed these points last time. Quiz them on these.\n{focus}"
+    if source.source_material:
+        material += f"\n\nOriginal notes:\n{source.source_material}"
+    session = store.create(
+        source.topic, material[:MAX_SOURCE_CHARS], source.channel, source.persona, "teach",
+        source.personality, source.level,
+    )
+    session.phase = "quiz"
+    try:
+        reply = _reply(session)
+    except Exception:
+        store.delete(session.session_id)
+        raise
+    return StartReply(**reply.model_dump())
 
 
 # VoiceOS remote integration: the MCP tools in voice.py, served at /mcp on this same app.

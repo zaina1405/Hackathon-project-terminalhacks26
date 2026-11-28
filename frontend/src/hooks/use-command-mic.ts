@@ -14,7 +14,7 @@ export function useCommandMic(onSubmit: (text: string) => void, lang: string) {
   const [heard, setHeard] = useState("");
   useEffect(() => {
     const browser = window as unknown as Record<string, unknown>;
-    setAvailable(Boolean(browser["SpeechRecognition"] ?? browser["webkitSpeechRecognition"]));
+    setAvailable(false); // Voice input comes from VoiceOS; the browser mic is off.
     return () => { if (timer.current) clearTimeout(timer.current); if (recognition.current) { recognition.current.onend = null; recognition.current.abort(); } };
   }, []);
   const toggle = () => {
