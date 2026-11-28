@@ -1,0 +1,6 @@
+- [x] Review GitHub repo and align frontend with its API
+- [x] Redesign: duck mascot, bold colors, app sidebar, voice-first teach screen
+- [x] Landing page with log-in and sign-up
+- [x] Water-themed landing page
+- [x] Privacy policy page
+- [x] Source export for the team

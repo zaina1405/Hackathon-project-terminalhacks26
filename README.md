@@ -51,6 +51,7 @@ backend/
     config.py     env settings
   voiceos_mcp.py  VoiceOS integration (MCP server)
   requirements.txt
+frontend/         Lovable web app (TanStack Start + Vite). Backend calls live in src/lib/api.ts
 CLAUDE.md         team context that Claude Code reads automatically
 docs/API.md       API contract for the frontend
 .env.example      copy to backend/.env
