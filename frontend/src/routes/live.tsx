@@ -56,7 +56,8 @@ const examples = [
 function Live() {
   const nameCopy = useNameCopy();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["sessions"], queryFn: listSessions, refetchInterval: 1500 });
+  // Keep polling while VoiceOS has focus (the browser counts as "in the background" then).
+  const q = useQuery({ queryKey: ["sessions"], queryFn: listSessions, refetchInterval: 1500, refetchIntervalInBackground: true });
   const session = q.data?.find((s) => s.voice_active && s.phase !== "finished") ?? q.data?.find((s) => s.channel === "voiceos");
   const gapLesson = useGapLesson(session?.session_id ?? "");
   const live = Boolean(session && session.phase !== "finished");
