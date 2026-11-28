@@ -1,68 +1,112 @@
+import { useNameCopy } from "@/lib/companion-name";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, type ReactNode } from "react";
-import { LayoutDashboard, Radio, Plus, LogOut, Shirt } from "lucide-react";
-import { useLook, setLook, themes, isUnlocked, useUnlockAll, setUnlockAll } from "@/lib/duck";
-import { useProgress } from "@/hooks/use-progress";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LayoutDashboard, Radio, Plus, LogOut, Shirt, Settings, Users, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useLook } from "@/lib/duck";
 import { signOut, useUser } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { listSessions, usingMock } from "@/lib/api";
 import { DuckMark } from "./Duck";
+import { rapidClosetClicks, toggleAnimeOption } from "@/lib/easter-egg";
+import { Button } from "@/components/ui/button";
+import { useSettings } from "@/lib/settings";
+import { useWebMCP } from "use-webmcp-tool";
+import { agentDestination } from "@/lib/agent-controls";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
+import { useSessionTools } from "@/hooks/use-session-tools";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 const nav = [
   { to: "/app", label: "Dashboard", icon: LayoutDashboard },
   { to: "/closet", label: "Sam's closet", icon: Shirt },
-  { to: "/live", label: "Live VoiceOS", icon: Radio },
+  { to: "/friends", label: "Friends", icon: Users, preview: true },
+  { to: "/live", label: "Live VoiceOS", icon: Radio, preview: true },
+  { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
-const PUBLIC = new Set(["/", "/login", "/signup", "/privacy"]);
+const PUBLIC = new Set(["/", "/login", "/signup", "/privacy", "/cookies", "/board"]);
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
+  useWebMCP({
+    name: "navigate_page",
+    description: "Navigate QuackBack to home, dashboard, closet, friends, live, settings, privacy, or cookies. Protected pages still require sign-in or demo access.",
+    inputSchema: { type: "object", properties: { page: { type: "string", enum: ["home", "dashboard", "closet", "friends", "live", "settings", "privacy", "cookies"], description: "Destination page." } }, required: ["page"], additionalProperties: false },
+    execute: ({ page }: { page: string }) => runWebMCPTool("navigate_page", async () => { await navigate({ to: agentDestination(page) }); return "Navigation completed."; }),
+  });
   const path = useRouterState({ select: (s) => s.location.pathname });
   const theme = useLook().theme;
+  const { kawaiiWebsite } = useSettings();
   useEffect(() => { document.documentElement.dataset["theme"] = theme; }, [theme]);
+  useEffect(() => { document.documentElement.dataset["kawaii"] = String(kawaiiWebsite); }, [kawaiiWebsite]);
   const isPublic = PUBLIC.has(path);
   return isPublic ? <>{children}</> : <SignedInShell path={path}>{children}</SignedInShell>;
 }
 
 function SignedInShell({ path, children }: { path: string; children: ReactNode }) {
+  const nameCopy = useNameCopy();
+  const closetClicks = useRef<number[]>([]);
   const user = useUser();
   const navigate = useNavigate();
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    try { setCollapsed(sessionStorage.getItem("quackback.menuCollapsed") === "1"); } catch { /* Tab storage may be unavailable. */ }
+  }, []);
+  const toggleMenu = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try { sessionStorage.setItem("quackback.menuCollapsed", next ? "1" : "0"); } catch { /* Keep the menu usable without storage. */ }
+  };
   useEffect(() => {
     if (user === null) navigate({ to: "/login", search: { redirect: path }, replace: true });
   }, [user, path, navigate]);
   const sessions = useQuery({ queryKey: ["sessions"], queryFn: listSessions, refetchInterval: 4000, enabled: Boolean(user) });
+  const mobile = useIsMobile();
+  const recent = (sessions.data ?? []).slice(0, 6);
+  useSessionTools("recent", collapsed || mobile ? [] : recent, sessions.isPending ? "loading" : sessions.error ? "error" : "ready");
 
   if (!user) {
     return <div className="grid min-h-screen place-items-center"><DuckMark className="size-12 animate-bob" /></div>;
   }
-  const recent = (sessions.data ?? []).slice(0, 6);
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="sticky top-0 z-20 flex items-center gap-3 border-b border-sidebar-border bg-sidebar px-4 py-3 md:h-screen md:flex-col md:items-stretch md:gap-6 md:border-r md:border-b-0 md:px-4 md:py-6">
-        <Link to="/app" className="flex items-center gap-2.5 md:px-2">
+    <div className={cn("app-shell min-h-screen md:grid", collapsed ? "app-shell-collapsed md:grid-cols-[64px_minmax(0,1fr)]" : "md:grid-cols-[248px_minmax(0,1fr)]")}>
+      <aside aria-label="Side menu" tabIndex={0} className="shell-sidebar sticky top-0 z-20 flex max-h-[70dvh] flex-wrap items-center gap-3 overflow-x-hidden overflow-y-auto overscroll-contain border-b border-sidebar-border bg-sidebar px-4 py-3 md:h-dvh md:max-h-dvh md:flex-nowrap md:flex-col md:items-stretch md:gap-6 md:border-r md:border-b-0 md:px-4 md:py-6">
+        <div className="shell-brand-row flex items-center justify-between gap-2">
+        <Link to="/" aria-label="QuackBack home" className="shell-brand flex items-center gap-2 md:px-1">
           <DuckMark className="size-9 shrink-0" />
-          <span className="font-display text-xl font-extrabold tracking-tight">Quackback</span>
+          <span className="shell-detail font-display text-lg font-semibold">QuackBack</span>
         </Link>
+        <Button variant="ghost" size="icon" className="size-8 shrink-0" onClick={toggleMenu} aria-label={collapsed ? "Expand side menu" : "Collapse side menu"} aria-expanded={!collapsed} aria-controls="app-navigation" title={collapsed ? "Expand side menu" : "Collapse side menu"}>
+          {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+        </Button>
+        </div>
 
-        <nav className="ml-auto flex gap-1 md:ml-0 md:flex-col">
+        <nav id="app-navigation" aria-label="App navigation" className="shell-nav order-3 flex w-full justify-between gap-1 md:order-none md:ml-0 md:flex-col">
           {nav.map((n) => (
-            <Link key={n.to} to={n.to} aria-label={n.label}
-              className={cn("flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition",
+            <Link key={n.to} to={n.to} aria-label={nameCopy(n.label)} title={nameCopy(n.label)} onClick={() => {
+              if (n.to !== "/closet") return;
+              const result = rapidClosetClicks(closetClicks.current, Date.now());
+              closetClicks.current = result.clicks;
+              if (result.unlocked) { toggleAnimeOption(); closetClicks.current = []; }
+            }}
+              className={cn("flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition",
                 path === n.to ? "bg-sidebar-accent text-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground")}>
-              <n.icon className="size-4 shrink-0" /><span className="hidden sm:inline">{n.label}</span>
+              <n.icon className="size-4 shrink-0" /><span className="shell-detail hidden sm:inline">{nameCopy(n.label)}</span>{"preview" in n && <span className="shell-detail ml-auto hidden rounded-full border border-border px-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:inline">Preview</span>}
             </Link>
           ))}
         </nav>
 
-        <Link to="/app" hash="start" className="hidden items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground shadow-glow transition hover:brightness-105 md:flex">
-          <Plus className="size-4" /> New session
-        </Link>
-
-        <div className="hidden min-h-0 flex-1 flex-col md:flex">
-          <p className="px-3 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Recent</p>
-          <ul className="mt-2 space-y-0.5 overflow-y-auto">
+        <div className="shell-extra hidden flex-1 flex-col md:flex">
+          <div className="flex items-center justify-between gap-2 px-3">
+            <p className="text-xs font-medium text-muted-foreground">Recent sessions</p>
+            <Button variant="ghost" size="icon" className="size-7 text-muted-foreground" aria-label="New session" title="New session" onClick={() => {
+              navigate({ to: "/app", hash: "start" });
+              requestAnimationFrame(() => document.getElementById("topic")?.focus());
+            }}><Plus className="size-4" /></Button>
+          </div>
+          <ul className="mt-3 space-y-1">
             {recent.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">No sessions yet</li>}
             {recent.map((s) => {
               const finished = s.phase === "finished";
@@ -73,7 +117,7 @@ function SignedInShell({ path, children }: { path: string; children: ReactNode }
                     params={{ sessionId: s.session_id }}
                     className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground">
                     <span className="truncate">{s.topic}</span>
-                    {s.score ? <span className="font-mono text-xs text-primary">{s.score.overall}</span>
+                    {s.score ? <span className="font-mono text-xs text-muted-foreground">{s.score.overall}</span>
                       : <span className="size-1.5 rounded-full bg-covered" title="In progress" />}
                   </Link>
                 </li>
@@ -82,62 +126,29 @@ function SignedInShell({ path, children }: { path: string; children: ReactNode }
           </ul>
         </div>
 
-        <ThemeDots guest={Boolean(user.guest)} />
-        <div className="hidden items-center gap-3 rounded-xl bg-sidebar-accent/60 p-2 md:flex">
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent font-bold text-accent-foreground">{user.name.charAt(0).toUpperCase()}</span>
+        <div className="shell-extra hidden items-center gap-3 border-t border-sidebar-border pt-4 md:flex">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent font-semibold text-accent-foreground">{user.name.charAt(0).toUpperCase()}</span>
           <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{user.guest ? "Guest (demo)" : user.name}</p>
             {user.guest
-              ? <Link to="/signup" className="truncate text-xs font-bold text-primary hover:underline">Create an account</Link>
+              ? <Link to="/signup" className="truncate text-xs font-semibold text-primary hover:underline">Create an account</Link>
               : <p className="truncate text-xs text-muted-foreground">{user.email}</p>}</div>
-          <button onClick={() => { signOut(); navigate({ to: "/" }); }} aria-label={user.guest ? "Leave demo" : "Log out"} title={user.guest ? "Leave demo" : "Log out"}
-            className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"><LogOut className="size-4" /></button>
+          <Button variant="ghost" size="icon" onClick={() => { signOut(); navigate({ to: "/" }); }} aria-label={user.guest ? "Leave demo" : "Log out"} title={user.guest ? "Leave demo" : "Log out"}
+            className="size-8 shrink-0 text-muted-foreground"><LogOut className="size-4" /></Button>
         </div>
         <button onClick={() => { signOut(); navigate({ to: "/" }); }} aria-label={user.guest ? "Leave demo" : "Log out"}
-          className="grid size-9 place-items-center rounded-xl text-muted-foreground hover:text-foreground md:hidden"><LogOut className="size-4" /></button>
+          className="shell-extra grid size-9 place-items-center rounded-md text-muted-foreground hover:text-foreground md:hidden"><LogOut className="size-4" /></button>
 
         {usingMock && (
-          <p className="hidden rounded-xl border border-dashed border-border px-3 py-2 text-xs text-muted-foreground md:block">
-            Demo mode: sample replies until the backend is connected.
+          <p className="shell-extra hidden px-1 text-xs text-muted-foreground md:block">
+            Demo mode: sample replies.
           </p>
         )}
+        <div className="shell-extra hidden gap-3 px-1 text-[11px] md:flex">
+          <Link to="/privacy" className="text-muted-foreground hover:text-foreground">Privacy</Link>
+          <Link to="/cookies" className="text-muted-foreground hover:text-foreground">Cookies</Link>
+        </div>
       </aside>
       <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
-function ThemeDots({ guest }: { guest: boolean }) {
-  const look = useLook();
-  const prog = useProgress();
-  const all = useUnlockAll();
-  const current = themes.find((t) => t.id === look.theme) ?? themes[0]!;
-  return (
-    <div className="hidden space-y-3 px-1 md:block">
-      <div>
-        <div className="flex items-baseline justify-between px-2">
-          <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Theme</p>
-          <p className="truncate text-xs font-medium">{current.name}</p>
-        </div>
-        <div className="mt-2 grid grid-cols-4 gap-1.5">
-          {themes.filter((t) => isUnlocked(t, prog, all)).map((t) => {
-            const on = look.theme === t.id;
-            return (
-              <button key={t.id} onClick={() => setLook({ theme: t.id })} aria-label={`${t.name} theme`} title={t.name} aria-pressed={on}
-                className={cn("relative grid h-9 place-items-center rounded-lg border transition hover:-translate-y-0.5", on ? "border-primary ring-2 ring-primary/40" : "border-sidebar-border")}
-                style={{ background: t.bg }}>
-                <span className="h-2.5 w-5 rounded-full" style={{ background: t.swatch }} />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      {guest && (
-        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-sidebar-border px-3 py-2">
-          <span className="min-w-0"><span className="block text-sm font-medium">Unlock everything</span><span className="block text-[11px] text-muted-foreground">Demo setting</span></span>
-          <input type="checkbox" role="switch" checked={all} onChange={(e) => setUnlockAll(e.target.checked)} className="peer sr-only" />
-          <span aria-hidden className="relative h-5 w-9 shrink-0 rounded-full bg-muted transition peer-checked:bg-primary peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-background after:transition peer-checked:after:translate-x-4" />
-        </label>
-      )}
     </div>
   );
 }

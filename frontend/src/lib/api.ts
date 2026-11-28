@@ -1,8 +1,8 @@
 // Client for the FastAPI backend (see docs/API.md in the backend repo).
 // Set VITE_API_URL to the backend URL. Without it, an in-browser mock is used.
+import { companionCopy } from "./companion-name";
 export type Phase = "learning" | "quiz" | "finished";
 export type Channel = "web" | "voiceos";
-export type Persona = "kid" | "professor";
 
 export interface StudentReply { session_id: string; student_message: string; turn_count: number; phase: Phase }
 export interface Gap { quote: string; issue: string; fix: string }
@@ -14,11 +14,10 @@ export interface Turn { role: "teacher" | "student"; text: string; at: string }
 export interface Session {
   session_id: string; topic: string; source_material: string | null; channel: Channel;
   phase: Phase; turns: Turn[]; score: ScoreReport | null; created_at: string;
-  /** Optional so older mocked sessions still typecheck. */
-  persona?: Persona; mode?: StartMode; hint_level?: number;
 }
 
-const BASE = (import.meta.env["VITE_API_URL"] as string | undefined)?.replace(/\/$/, "");
+import { API_BASE_URL } from "./config";
+const BASE = API_BASE_URL || undefined;
 export const usingMock = !BASE;
 
 async function http<T>(path: string, init?: RequestInit): Promise<T> {
@@ -30,33 +29,44 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+import { studentLine, openingLine, withQuizIntro, type Personality, type Level } from "./persona";
+import { awardSessionXP, syncSessionXP } from "./earned-progress";
+import { getUser } from "./auth";
+import { exampleSessions, isExampleSession } from "./demo-sessions";
+import { demoTeachingQuiz } from "./session-learning";
+
+function guestExamples() { return getUser()?.guest ? exampleSessions() : []; }
+
 // ---------- mock ----------
 const mockSessions = new Map<string, Session>();
-const lines = [
-  "Wait, why does that happen?",
-  "Can you give me an example?",
-  "So it's kind of like… a battery? Or is that wrong?",
-  "Hmm, what happens if that part is missing?",
-  "Okay quiz time! Can you explain the main steps again, in order?",
-  "What's the most common mistake people make with this?",
-];
-const professorLines = [
-  "Define your terms. What exactly do you mean?",
-  "That's a claim. What's the mechanism behind it?",
-  "You're being hand-wavy. Which part does the actual work?",
-  "Give me a case where that breaks down.",
-  "How confident are you in that, and why?",
-  "Summarise the argument in one sentence.",
-];
+const mockPersona = new Map<string, { personality: Personality; level: Level }>();
+const mockReview = new Map<string, string[]>();
+let restored = false;
+function restoreMock() {
+  if (restored || typeof window === "undefined") return;
+  restored = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem("quackback.mockSessions") ?? "[]") as Session[];
+    if (Array.isArray(saved)) saved.filter((s) => s && typeof s.session_id === "string" && Array.isArray(s.turns)).slice(-100).forEach((s) => {
+      mockSessions.set(s.session_id, s);
+      if (s.source_material?.startsWith("Review focus:")) mockReview.set(s.session_id, keyPoints(s.source_material));
+    });
+    syncSessionXP([...mockSessions.values()]);
+  } catch { /* invalid/blocked storage: keep the in-memory demo */ }
+}
+function saveMock() {
+  try { localStorage.setItem("quackback.mockSessions", JSON.stringify([...mockSessions.values()].slice(-100))); } catch { /* keep the current session usable */ }
+}
 const now = () => new Date().toISOString();
 const delay = () => new Promise((r) => setTimeout(r, 600));
 function mockReply(s: Session, msg: string): StudentReply {
   s.turns.push({ role: "student", text: msg, at: now() });
+  saveMock();
   return { session_id: s.session_id, student_message: msg, turn_count: s.turns.filter((t) => t.role === "teacher").length, phase: s.phase };
 }
 
 export type StartMode = "learn" | "teach";
-export interface StartInput { topic: string; notes?: string; files?: File[]; mode: StartMode; persona: Persona }
+export interface StartInput { topic: string; notes?: string; files?: File[]; mode: StartMode; personality?: Personality; level?: Level; channel?: Channel }
 /** Opening reply. In "learn" mode the backend also returns a short lesson to read before teaching. */
 export interface StartReply extends StudentReply { lesson?: { title: string; points: string[] } }
 
@@ -75,8 +85,8 @@ export async function startSession(input: StartInput): Promise<StartReply> {
   const topic = input.topic.trim() || input.files?.[0]?.name.replace(/\.[^.]+$/, "") || "My notes";
   if (BASE) {
     const body = new FormData();
-    body.set("topic", topic); body.set("mode", input.mode); body.set("channel", "web");
-    body.set("persona", input.persona);
+    body.set("topic", topic); body.set("mode", input.mode); body.set("channel", input.channel ?? "web");
+    body.set("personality", input.personality ?? "curious"); body.set("level", input.level ?? "highschool");
     if (input.notes) body.set("source_material", input.notes);
     input.files?.forEach((f) => body.append("files", f));
     const res = await fetch(`${BASE}/sessions`, { method: "POST", body });
@@ -84,13 +94,17 @@ export async function startSession(input: StartInput): Promise<StartReply> {
     return res.json() as Promise<StartReply>;
   }
   await delay();
+  restoreMock();
   const material = [input.notes ?? "", await readText(input.files ?? [])].join("\n\n").trim();
   const id = Math.random().toString(16).slice(2, 14);
-  const s: Session = { session_id: id, topic, source_material: material || null, channel: "web", phase: "learning", turns: [], score: null, created_at: now(), persona: input.persona, mode: input.mode, hint_level: 0 };
+  const s: Session = { session_id: id, topic, source_material: material || null, channel: input.channel ?? "web", phase: "learning", turns: [], score: null, created_at: now() };
   mockSessions.set(id, s);
+  const persona = { personality: input.personality ?? "curious", level: input.level ?? "highschool" } as const;
+  mockPersona.set(id, persona);
   const pts = keyPoints(material);
+  if (material.startsWith("Review focus:")) mockReview.set(id, pts);
   const focus = pts[0] ?? `the single most important idea in ${topic}`;
-  const ask = `Okay teacher! Let's start small. Can you explain this part to me: "${focus}"?`;
+  const ask = openingLine(persona.personality, persona.level, focus);
   if (input.mode === "learn") {
     const points = pts.length ? pts : [
       `What ${topic} is, in one plain sentence.`,
@@ -106,71 +120,86 @@ export async function startSession(input: StartInput): Promise<StartReply> {
 export async function teach(id: string, text: string): Promise<StudentReply> {
   if (BASE) return http(`/sessions/${id}/turns`, { method: "POST", body: JSON.stringify({ text }) });
   await delay();
+  restoreMock();
+  if (isExampleSession(id)) throw new Error("Example sessions are read-only. Start a new session to practice.");
   const s = mockSessions.get(id);
   if (!s) throw new Error("Session not found");
   s.turns.push({ role: "teacher", text, at: now() });
-  s.hint_level = 0;
   const n = s.turns.filter((t) => t.role === "teacher").length;
+  const wasQuiz = s.phase === "quiz";
   if (n >= 4) s.phase = "quiz";
-  const pool = s.persona === "professor" ? professorLines : lines;
-  return mockReply(s, pool[(n - 1) % pool.length] ?? "Tell me more!");
-}
-
-export interface HintReply {
-  session_id: string; level: number; kind: "nudge" | "hint" | "reveal";
-  hint: string; turn_count: number; phase: Phase;
-}
-
-const mockHints: Record<number, string> = {
-  1: "Hmm, I'm not following. What's the first thing that has to happen?",
-  2: "I think there's a step you skipped. What are the main pieces, in order?",
-  3: "Let me try: the main parts each do one job, in order. Did I get that right?",
-};
-
-/** Escalating hint: 1 nudge, 2 the missing concept, 3 the answer. Resets when you teach again. */
-export async function hint(id: string): Promise<HintReply> {
-  if (BASE) return http(`/sessions/${id}/hint`, { method: "POST" });
-  await delay();
-  const s = mockSessions.get(id);
-  if (!s) throw new Error("Session not found");
-  const level = Math.min((s.hint_level ?? 0) + 1, 3);
-  s.hint_level = level;
-  const text = mockHints[level] ?? mockHints[3]!;
-  s.turns.push({ role: "student", text, at: now() });
-  return {
-    session_id: id, level, hint: text,
-    kind: level === 1 ? "nudge" : level === 2 ? "hint" : "reveal",
-    turn_count: s.turns.filter((t) => t.role === "teacher").length,
-    phase: s.phase,
-  };
+  const p = mockPersona.get(id) ?? { personality: "curious", level: "highschool" };
+  const focus = mockReview.get(id);
+  const line = /^(?:just )?tell me the answer[.!?]*$/i.test(text.trim())
+    ? "I don't know the answer yet. You're the teacher! Can you explain it to me?"
+    : focus?.length ? `Can you explain this in your own words, with an example: ${focus[n % focus.length]}?` : studentLine(p.personality, p.level, n, s.phase === "quiz");
+  return mockReply(s, s.phase === "quiz" && !wasQuiz ? withQuizIntro(line) : line);
 }
 
 export async function finish(id: string): Promise<ScoreReport> {
-  if (BASE) return http(`/sessions/${id}/finish`, { method: "POST" });
+  if (BASE) {
+    const report = await http<ScoreReport>(`/sessions/${id}/finish`, { method: "POST" });
+    awardSessionXP(id, report.overall);
+    return report;
+  }
+  const example = guestExamples().find((s) => s.session_id === id);
+  if (example?.score) return example.score;
   await delay();
+  restoreMock();
   const s = mockSessions.get(id);
-  const firstQuote = s?.turns.find((t) => t.role === "teacher")?.text.slice(0, 60) ?? "it just happens";
+  if (!s) throw new Error("Session not found");
+  if (s.score) { awardSessionXP(id, s.score.overall); return s.score; }
+  const quiz = demoTeachingQuiz(s.turns);
+  const missed = quiz?.questions.find((question) => !question.correct);
   const report: ScoreReport = {
-    overall: 72, accuracy: 80, completeness: 60, handling_questions: 70,
-    strengths: ["Clear explanation of the inputs and outputs", "Good use of an everyday example"],
-    gaps: [
-      { quote: firstQuote, issue: "Skipped why this step matters.", fix: "Connect each step to the result it produces." },
-      { quote: "(not covered)", issue: "Never described the stages in order.", fix: "Walk through the stages one by one, first to last." },
-    ],
-    summary: "Solid grasp of the basics, but shaky on the details. One more pass on the stages and you're ready.",
+    overall: quiz?.score ?? 0, accuracy: quiz?.score ?? 0, completeness: quiz?.score ?? 0, handling_questions: quiz?.score ?? 0,
+    strengths: quiz ? [companionCopy("Sam recalled your first statement verbatim"), companionCopy("Sam recalled another statement from your explanation")] : [],
+    gaps: missed ? [{ quote: missed.evidence, issue: missed.reason, fix: "Add a supporting detail or example to this statement, then teach it again." }] : [],
+    summary: "Scripted demo Teaching Score: two recall answers and one deliberately incomplete answer. This is not AI-verified factual grading.",
   };
   if (s) { s.phase = "finished"; s.score = report; }
+  awardSessionXP(id, report.overall);
+  saveMock();
   return report;
 }
 
 export async function getSession(id: string): Promise<Session> {
   if (BASE) return http(`/sessions/${id}`);
+  const example = guestExamples().find((s) => s.session_id === id);
+  if (example) return example;
+  restoreMock();
   const s = mockSessions.get(id);
   if (!s) throw new Error("Session not found");
   return structuredClone(s);
 }
 
 export async function listSessions(): Promise<Session[]> {
-  if (BASE) return http("/sessions");
-  return [...mockSessions.values()].reverse().map((s) => structuredClone(s));
+  if (BASE) {
+    const sessions = await http<Session[]>("/sessions");
+    syncSessionXP(sessions);
+    return sessions;
+  }
+  restoreMock();
+  syncSessionXP([...mockSessions.values()]);
+  return [...mockSessions.values()].reverse().map((s) => structuredClone(s)).concat(guestExamples());
+}
+
+// Friends contract for the separately built backend; see docs/friends-api.md.
+export interface FriendProfile {
+  id: string; name: string; handle: string; subject: string; xp: number; streak: number;
+}
+export interface FriendRequest { profile_id: string; direction: "incoming" | "outgoing" }
+export interface FriendsData {
+  self_id: string; profiles: FriendProfile[]; friend_ids: string[]; requests: FriendRequest[];
+}
+export interface FriendAction {
+  profile_id: string; action: "send" | "accept" | "decline" | "cancel" | "remove";
+}
+export async function getFriends(): Promise<FriendsData> {
+  if (BASE) return http<FriendsData>("/friends");
+  return (await import("./friends-demo")).readDemoFriends();
+}
+export async function updateFriend(action: FriendAction): Promise<FriendsData> {
+  if (BASE) return http<FriendsData>("/friends/actions", { method: "POST", body: JSON.stringify(action) });
+  return (await import("./friends-demo")).updateDemoFriend(action);
 }

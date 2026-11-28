@@ -1,3 +1,4 @@
+import { useNameCopy } from "@/lib/companion-name";
 import type * as React from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
@@ -11,6 +12,7 @@ export function safeRedirect(r: unknown): string {
 }
 
 export function AuthForm({ mode, redirect }: { mode: "login" | "signup"; redirect: string }) {
+  const nameCopy = useNameCopy();
   const navigate = useNavigate();
   const isSignup = mode === "signup";
   const [name, setName] = useState("");
@@ -39,18 +41,18 @@ export function AuthForm({ mode, redirect }: { mode: "login" | "signup"; redirec
   };
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
+    <div data-theme="water" className="landing-editorial grid min-h-screen bg-background text-foreground lg:grid-cols-[minmax(0,1fr)_minmax(0,.8fr)]">
       <div className="flex flex-col px-6 py-8 sm:px-12">
         <Link to="/" className="flex items-center gap-2.5 self-start">
-          <DuckMark className="size-9" /><span className="font-display text-xl font-extrabold">Quackback</span>
+          <DuckMark className="size-9" /><span className="font-display text-xl font-semibold">QuackBack</span>
         </Link>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">
-          <h1 className="text-4xl font-extrabold">{isSignup ? "Create your account" : "Welcome back"}</h1>
-          <p className="mt-2 text-muted-foreground">{isSignup ? "Sam's been waiting to learn something." : "Sam missed you. Pick up where you left off."}</p>
+          <h1 className="text-4xl font-semibold">{isSignup ? "Create your account" : "Welcome back"}</h1>
+          <p className="mt-2 text-muted-foreground">{isSignup ? nameCopy("Sam's been waiting to learn something.") : nameCopy("Sam missed you. Pick up where you left off.")}</p>
 
           <form noValidate onSubmit={onSubmit} className="mt-8 space-y-4">
             {isSignup && (
-              <Field id="name" label="Your name" error={errors.name}>
+              <Field id="name" label="Your name" error={errors.name ? nameCopy(errors.name) : undefined}>
                 <input id="name" autoComplete="name" value={name} onChange={(e) => { setName(e.target.value); setErrors(({ name: _n, ...r }) => r); }} placeholder="Alex Rivera"
                   aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "name-error" : undefined} className={inputCls(errors.name)} />
               </Field>
@@ -71,10 +73,10 @@ export function AuthForm({ mode, redirect }: { mode: "login" | "signup"; redirec
               </div>
             </Field>
 
-            {formError && <p role="alert" className="rounded-xl bg-destructive/15 px-4 py-3 text-sm text-destructive">{formError}</p>}
+            {formError && <p role="alert" className="rounded-md bg-destructive/15 px-4 py-3 text-sm text-destructive">{formError}</p>}
 
             <button disabled={pending}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3.5 font-bold text-primary-foreground shadow-glow transition hover:brightness-105 disabled:opacity-60">
+              className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-5 py-3.5 font-semibold text-primary-foreground  transition hover:brightness-105 disabled:opacity-60">
               {pending ? <Loader2 className="size-4 animate-spin" /> : null}
               {pending ? (isSignup ? "Creating account…" : "Logging in…") : isSignup ? "Create account" : "Log in"}
               {!pending && <ArrowRight className="size-4" />}
@@ -83,22 +85,22 @@ export function AuthForm({ mode, redirect }: { mode: "login" | "signup"; redirec
 
           <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
           <button type="button" onClick={() => { startGuest(); navigate({ to: redirect }); }}
-            className="w-full rounded-xl border border-border bg-card px-5 py-3 font-medium transition hover:bg-secondary">
+            className="w-full rounded-md border border-border bg-card px-5 py-3 font-medium transition hover:bg-secondary">
             Try the demo without an account
           </button>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            {isSignup ? "Already have an account? " : "New to Quackback? "}
-            <Link to={isSignup ? "/login" : "/signup"} search={{ redirect }} className="font-bold text-primary hover:underline">
+            {isSignup ? "Already have an account? " : "New to QuackBack? "}
+            <Link to={isSignup ? "/login" : "/signup"} search={{ redirect }} className="font-semibold text-foreground underline underline-offset-4">
               {isSignup ? "Log in" : "Create an account"}
             </Link>
           </p>
         </div>
       </div>
 
-      <div className="pond-glow relative hidden items-center justify-center overflow-hidden border-l border-border bg-card lg:flex">
+      <div className="relative hidden items-center justify-center overflow-hidden border-l border-border bg-secondary/40 lg:flex">
         <div className="max-w-sm text-center">
-          <div className="mx-auto w-fit rounded-3xl rounded-bl-md bg-secondary px-5 py-3 text-lg font-medium shadow-lg">
+          <div className="mx-auto max-w-xs text-lg font-medium leading-relaxed">
             {isSignup ? "Ooh, a new teacher! What will we learn first?" : "Wait… you were explaining something. Keep going?"}
           </div>
           <Duck mood={isSignup ? "talking" : "idle"} className="mx-auto mt-6 w-64" />
@@ -110,7 +112,7 @@ export function AuthForm({ mode, redirect }: { mode: "login" | "signup"; redirec
 }
 
 function inputCls(err?: string) {
-  return cn("w-full rounded-xl border bg-card px-4 py-3 outline-hidden transition placeholder:text-muted-foreground/60 focus:ring-3",
+  return cn("w-full rounded-md border bg-card px-4 py-3 outline-hidden transition placeholder:text-muted-foreground/60 focus:ring-3",
     err ? "border-destructive focus:ring-destructive/30" : "border-input focus:ring-ring/40");
 }
 

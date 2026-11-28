@@ -11,11 +11,16 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/app'
+import { Route as BoardRouteImport } from './routes/board'
 import { Route as ClosetRouteImport } from './routes/closet'
+import { Route as CookiesRouteImport } from './routes/cookies'
+import { Route as FriendsRouteImport } from './routes/friends'
 import { Route as LiveRouteImport } from './routes/live'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as DevStudyServiceRouteImport } from './routes/dev.study-service'
 import { Route as ReportSessionIdRouteImport } from './routes/report.$sessionId'
 import { Route as TeachSessionIdRouteImport } from './routes/teach.$sessionId'
 
@@ -29,9 +34,24 @@ const AppRoute = AppRouteImport.update({
   path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BoardRoute = BoardRouteImport.update({
+  id: '/board',
+  path: '/board',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClosetRoute = ClosetRouteImport.update({
   id: '/closet',
   path: '/closet',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CookiesRoute = CookiesRouteImport.update({
+  id: '/cookies',
+  path: '/cookies',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FriendsRoute = FriendsRouteImport.update({
+  id: '/friends',
+  path: '/friends',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LiveRoute = LiveRouteImport.update({
@@ -49,9 +69,19 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevStudyServiceRoute = DevStudyServiceRouteImport.update({
+  id: '/dev/study-service',
+  path: '/dev/study-service',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReportSessionIdRoute = ReportSessionIdRouteImport.update({
@@ -68,22 +98,32 @@ const TeachSessionIdRoute = TeachSessionIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
+  '/board': typeof BoardRoute
   '/closet': typeof ClosetRoute
+  '/cookies': typeof CookiesRoute
+  '/friends': typeof FriendsRoute
   '/live': typeof LiveRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
+  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/dev/study-service': typeof DevStudyServiceRoute
   '/report/$sessionId': typeof ReportSessionIdRoute
   '/teach/$sessionId': typeof TeachSessionIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/app': typeof AppRoute
+  '/board': typeof BoardRoute
   '/closet': typeof ClosetRoute
+  '/cookies': typeof CookiesRoute
+  '/friends': typeof FriendsRoute
   '/live': typeof LiveRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
+  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/dev/study-service': typeof DevStudyServiceRoute
   '/report/$sessionId': typeof ReportSessionIdRoute
   '/teach/$sessionId': typeof TeachSessionIdRoute
 }
@@ -91,11 +131,16 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/app': typeof AppRoute
+  '/board': typeof BoardRoute
   '/closet': typeof ClosetRoute
+  '/cookies': typeof CookiesRoute
+  '/friends': typeof FriendsRoute
   '/live': typeof LiveRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
+  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/dev/study-service': typeof DevStudyServiceRoute
   '/report/$sessionId': typeof ReportSessionIdRoute
   '/teach/$sessionId': typeof TeachSessionIdRoute
 }
@@ -104,33 +149,48 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
+    | '/board'
     | '/closet'
+    | '/cookies'
+    | '/friends'
     | '/live'
     | '/login'
     | '/privacy'
+    | '/settings'
     | '/signup'
+    | '/dev/study-service'
     | '/report/$sessionId'
     | '/teach/$sessionId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/app'
+    | '/board'
     | '/closet'
+    | '/cookies'
+    | '/friends'
     | '/live'
     | '/login'
     | '/privacy'
+    | '/settings'
     | '/signup'
+    | '/dev/study-service'
     | '/report/$sessionId'
     | '/teach/$sessionId'
   id:
     | '__root__'
     | '/'
     | '/app'
+    | '/board'
     | '/closet'
+    | '/cookies'
+    | '/friends'
     | '/live'
     | '/login'
     | '/privacy'
+    | '/settings'
     | '/signup'
+    | '/dev/study-service'
     | '/report/$sessionId'
     | '/teach/$sessionId'
   fileRoutesById: FileRoutesById
@@ -138,11 +198,16 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRoute
+  BoardRoute: typeof BoardRoute
   ClosetRoute: typeof ClosetRoute
+  CookiesRoute: typeof CookiesRoute
+  FriendsRoute: typeof FriendsRoute
   LiveRoute: typeof LiveRoute
   LoginRoute: typeof LoginRoute
   PrivacyRoute: typeof PrivacyRoute
+  SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
+  DevStudyServiceRoute: typeof DevStudyServiceRoute
   ReportSessionIdRoute: typeof ReportSessionIdRoute
   TeachSessionIdRoute: typeof TeachSessionIdRoute
 }
@@ -163,11 +228,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/board': {
+      id: '/board'
+      path: '/board'
+      fullPath: '/board'
+      preLoaderRoute: typeof BoardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/closet': {
       id: '/closet'
       path: '/closet'
       fullPath: '/closet'
       preLoaderRoute: typeof ClosetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cookies': {
+      id: '/cookies'
+      path: '/cookies'
+      fullPath: '/cookies'
+      preLoaderRoute: typeof CookiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/friends': {
+      id: '/friends'
+      path: '/friends'
+      fullPath: '/friends'
+      preLoaderRoute: typeof FriendsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/live': {
@@ -191,11 +277,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/signup': {
       id: '/signup'
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/study-service': {
+      id: '/dev/study-service'
+      path: '/dev/study-service'
+      fullPath: '/dev/study-service'
+      preLoaderRoute: typeof DevStudyServiceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/report/$sessionId': {
@@ -218,11 +318,16 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRoute,
+  BoardRoute: BoardRoute,
   ClosetRoute: ClosetRoute,
+  CookiesRoute: CookiesRoute,
+  FriendsRoute: FriendsRoute,
   LiveRoute: LiveRoute,
   LoginRoute: LoginRoute,
   PrivacyRoute: PrivacyRoute,
+  SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
+  DevStudyServiceRoute: DevStudyServiceRoute,
   ReportSessionIdRoute: ReportSessionIdRoute,
   TeachSessionIdRoute: TeachSessionIdRoute,
 }

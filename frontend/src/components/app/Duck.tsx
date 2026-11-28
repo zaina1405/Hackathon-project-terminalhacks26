@@ -1,174 +1,136 @@
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 import { palettes, useLook, type Look } from "@/lib/duck";
+import { useSettings } from "@/lib/settings";
+import { AnimeMascot } from "./AnimeMascot";
+import { FaceAccessory, HeadAccessory, NeckAccessory } from "./MascotAccessories";
 
-export type DuckMood = "idle" | "listening" | "thinking" | "talking";
+export type DuckMood = "idle" | "listening" | "thinking" | "talking" | "confused" | "understood";
 
-const INK = "oklch(0.22 0.04 260)";
-const BEAK = "oklch(0.74 0.18 52)", BEAK_D = "oklch(0.6 0.19 40)";
+const INK = "var(--duck-ink)";
+const BEAK = "var(--duck-beak)", BEAK_D = "var(--duck-beak-shadow)";
+const HIGHLIGHT = "var(--duck-highlight)";
 
-/** Sam: a round, front-facing duckling. Wears whatever is picked in the closet unless `look` is passed. */
-export function Duck({ mood = "idle", className, look }: { mood?: DuckMood; className?: string; look?: Partial<Look> }) {
+/**
+ * Sam: a round, front-facing duckling with a wide bill, folded wings and webbed feet.
+ * Wears whatever is picked in the closet unless `look` is passed.
+ * Head stays anchored at cx100 / cy78 / r54 so hats, glasses and neckwear still fit.
+ */
+export function Duck({ mood = "idle", className, look, previewMascot = false }: { mood?: DuckMood; className?: string; look?: Partial<Look>; previewMascot?: boolean }) {
   const saved = useLook();
+  const settings = useSettings();
   const l = { ...saved, ...look };
-  const p = palettes.find((x) => x.id === l.color) ?? palettes[0]!;
+  const p = palettes.find((x) => x.id === l.color) ?? palettes[0];
   const id = useId().replace(/:/g, "");
   const g = (n: string) => `${id}-${n}`;
-  const eyeRy = mood === "listening" ? 15 : 13;
+  const eyeRy = mood === "listening" ? 12 : 10.5;
+  if ((!look || previewMascot) && settings.mascot === "anime") return <AnimeMascot mood={mood} look={l} {...(className ? { className } : {})} />;
+  if (!p) return null;
 
   return (
-    <svg viewBox="0 -24 200 226" className={cn(mood === "listening" ? "animate-tilt" : "animate-bob", className)} aria-hidden>
+    <svg viewBox="0 -28 200 234" data-mascot="duck" data-mood={mood} className={cn(mood === "listening" || mood === "confused" ? "animate-tilt" : mood === "understood" ? "animate-pop" : "animate-bob", className)} aria-hidden>
       <defs>
-        <radialGradient id={g("b")} cx="40%" cy="28%" r="80%">
-          <stop offset="0%" stopColor={p.light} /><stop offset="55%" stopColor={p.mid} /><stop offset="100%" stopColor={p.dark} />
+        <radialGradient id={g("h")} cx="35%" cy="24%" r="82%">
+          <stop offset="0%" stopColor={p.light} /><stop offset="65%" stopColor={p.mid} /><stop offset="100%" stopColor={p.dark} />
+        </radialGradient>
+        <radialGradient id={g("b")} cx="36%" cy="20%" r="92%">
+          <stop offset="0%" stopColor={p.light} /><stop offset="62%" stopColor={p.mid} /><stop offset="100%" stopColor={p.dark} />
         </radialGradient>
         <linearGradient id={g("k")} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="oklch(0.84 0.15 70)" /><stop offset="100%" stopColor={BEAK} />
+          <stop offset="0%" stopColor="var(--duck-beak-light)" /><stop offset="100%" stopColor={BEAK} />
         </linearGradient>
       </defs>
 
       {/* water */}
-      <ellipse cx="100" cy="190" rx="80" ry="9" fill="var(--pond)" opacity="0.25" />
-      <ellipse cx="100" cy="190" rx="50" ry="5" fill="var(--pond)" opacity="0.35" />
+      <ellipse cx="100" cy="195" rx="76" ry="8" fill="var(--pond)" opacity="0.14" />
+      <ellipse cx="100" cy="195" rx="51" ry="4.5" fill="var(--pond)" opacity="0.2" />
 
-      {/* feet + body */}
-      <ellipse cx="78" cy="184" rx="14" ry="6" fill={BEAK} /><ellipse cx="122" cy="184" rx="14" ry="6" fill={BEAK} />
-      <ellipse cx="100" cy="146" rx="64" ry="42" fill={`url(#${g("b")})`} />
-      <ellipse cx="100" cy="158" rx="36" ry="22" fill={p.light} opacity="0.55" />
-      <g className={mood === "talking" ? "animate-flap-l" : undefined}><ellipse cx="42" cy="146" rx="14" ry="24" transform="rotate(25 42 146)" fill={p.dark} opacity="0.9" /></g>
-      <g className={mood === "talking" ? "animate-flap-r" : undefined}><ellipse cx="158" cy="146" rx="14" ry="24" transform="rotate(-25 158 146)" fill={p.dark} opacity="0.9" /></g>
+      {/* webbed feet */}
+      <path d="M84 176 C72 176 58 181 51 188 Q46 194 55 194 Q59 201 67 195 Q75 201 82 194 Q89 194 90 187 Z" fill={`url(#${g("k")})`} />
+      <path d="M116 176 C128 176 142 181 149 188 Q154 194 145 194 Q141 201 133 195 Q125 201 118 194 Q111 194 110 187 Z" fill={`url(#${g("k")})`} />
+      <path d="M67 184 l0 9 M78 182 l3 10 M133 184 l0 9 M122 182 l-3 10" stroke={BEAK_D} strokeWidth="1.5" opacity="0.3" strokeLinecap="round" />
 
-      <Neck id={l.neck} />
+      {/* A seamless, soft pear silhouette with a luminous belly. */}
+      <path d="M100 110 C138 110 158 131 161 154 C165 177 142 192 100 192 C58 192 35 177 39 154 C42 131 62 110 100 110 Z" fill={`url(#${g("b")})`} />
+      <ellipse cx="100" cy="164" rx="42" ry="24" fill={p.light} opacity="0.38" />
+      <path d="M70 145 Q79 132 88 133" stroke={HIGHLIGHT} strokeWidth="5" fill="none" opacity="0.18" strokeLinecap="round" />
 
-      {/* head (nudged right so Sam sits off-center like a real duckling) */}
-      <g transform="translate(12 0)">
-      <circle cx="100" cy="78" r="54" fill={`url(#${g("b")})`} />
-      <ellipse cx="80" cy="50" rx="16" ry="9" fill="white" opacity="0.4" transform="rotate(-20 80 50)" />
+      {/* Tucked wings follow the body instead of jutting out. */}
+      <g className={mood === "talking" || mood === "thinking" ? "animate-flap-l" : undefined}>
+        <path d="M55 128 C41 137 35 153 40 166 C44 177 55 181 64 175 C54 170 51 163 53 152 C54 143 60 136 55 128 Z" fill={p.dark} opacity="0.85" />
+        <path d="M45 149 Q43 164 55 169" stroke={p.light} strokeWidth="3" fill="none" opacity="0.6" strokeLinecap="round" />
+      </g>
+      <g className={mood === "talking" ? "animate-flap-r" : undefined}>
+        <path d="M145 128 C159 137 165 153 160 166 C156 177 145 181 136 175 C146 170 149 163 147 152 C146 143 140 136 145 128 Z" fill={p.dark} opacity="0.85" />
+        <path d="M155 149 Q157 164 145 169" stroke={p.light} strokeWidth="3" fill="none" opacity="0.6" strokeLinecap="round" />
+      </g>
+
+      <NeckAccessory id={l.neck} />
+
+      {/* head */}
+      <circle cx="100" cy="78" r="54" fill={`url(#${g("h")})`} />
+      <path d="M90 28 Q84 17 92 15 Q98 17 99 25 Q99 14 106 17 Q111 21 107 27" fill={p.mid} />
+      <ellipse cx="78" cy="43" rx="15" ry="8" fill={HIGHLIGHT} opacity="0.22" transform="rotate(-25 78 43)" />
+      <ellipse cx="65" cy="56" rx="4" ry="5.5" fill={HIGHLIGHT} opacity="0.16" transform="rotate(25 65 56)" />
 
       {/* cheeks */}
-      <ellipse cx="58" cy="98" rx="11" ry="7" fill="oklch(0.75 0.15 15)" opacity="0.45" />
-      <ellipse cx="142" cy="98" rx="11" ry="7" fill="oklch(0.75 0.15 15)" opacity="0.45" />
+      <ellipse cx="63" cy="101" rx="9" ry="5.5" fill="var(--duck-blush)" opacity="0.3" />
+      <ellipse cx="137" cy="101" rx="9" ry="5.5" fill="var(--duck-blush)" opacity="0.3" />
 
       {/* eyes */}
-      {mood === "thinking" ? (
+      {mood === "thinking" || mood === "understood" ? (
         <g stroke={INK} strokeWidth="5" fill="none" strokeLinecap="round">
-          <path d="M66 80 q10 -10 20 0" /><path d="M114 80 q10 -10 20 0" />
+          <path d="M66 82 q10 -10 20 0" /><path d="M114 82 q10 -10 20 0" />
         </g>
       ) : (
         <g className="animate-blink">
           {[76, 124].map((x) => (
             <g key={x}>
-              <ellipse cx={x} cy="80" rx="11" ry={eyeRy} fill={INK} />
-              <circle cx={x + 4} cy="74" r="4.5" fill="white" />
-              <circle cx={x - 3} cy="86" r="2" fill="white" opacity="0.75" />
+              <ellipse cx={x} cy="82" rx="9" ry={eyeRy} fill={INK} />
+              <circle cx={x - 2.5} cy="78" r="3.2" fill={HIGHLIGHT} />
+              <circle cx={x + 3} cy="86" r="1.5" fill={HIGHLIGHT} opacity="0.7" />
             </g>
           ))}
         </g>
       )}
 
-      {/* beak */}
-      <g className={mood === "talking" ? "animate-quack" : undefined}>
-        <ellipse cx="100" cy="110" rx="14" ry="6" fill={BEAK_D} />
-      </g>
-      <path d="M80 102 Q100 88 120 102 Q100 112 80 102 Z" fill={`url(#${g("k")})`} />
-      <ellipse cx="93" cy="98" rx="5" ry="2" fill="white" opacity="0.45" />
+      {/* bill: one wide rounded bill, a lower mandible, nostrils, and a mouth that only opens while talking */}
+      <ellipse cx="100" cy="123" rx="27" ry="4.5" fill={p.dark} opacity="0.18" />
+      <path d="M75 112 Q100 108 125 112 Q122 125 100 125 Q78 125 75 112 Z" fill={BEAK_D} />
+      {mood === "talking" ? (
+        <g className="animate-quack">
+          <ellipse cx="100" cy="120" rx="15" ry="6.5" fill={INK} />
+          <ellipse cx="100" cy="123.5" rx="8" ry="2.5" fill="var(--duck-blush)" />
+        </g>
+      ) : <path d="M80 115 Q100 122 120 115" fill="none" stroke={BEAK_D} strokeWidth="2" strokeLinecap="round" />}
+      <path d="M100 95 C117 95 130 101 131 108 C131 115 116 119 100 119 C84 119 69 115 69 108 C70 101 83 95 100 95 Z" fill={`url(#${g("k")})`} />
+      <path d="M76 112 Q100 120 124 112" fill="none" stroke={BEAK_D} strokeWidth="1.8" strokeLinecap="round" opacity="0.55" />
+      <ellipse cx="91" cy="102" rx="2.3" ry="1.5" fill={BEAK_D} opacity="0.6" />
+      <ellipse cx="109" cy="102" rx="2.3" ry="1.5" fill={BEAK_D} opacity="0.6" />
+      <path d="M81 102 Q88 98 96 99" stroke={HIGHLIGHT} strokeWidth="3" opacity="0.35" fill="none" strokeLinecap="round" />
 
-      <Face id={l.face} />
-      <Head id={l.head} />
-      </g>
+      <FaceAccessory id={l.face} />
+      <HeadAccessory id={l.head} />
     </svg>
   );
 }
 
-function Face({ id }: { id: string | null }) {
-  if (id === "glasses") return (
-    <g fill="white" fillOpacity="0.12" stroke={INK} strokeWidth="4">
-      <circle cx="76" cy="80" r="18" /><circle cx="124" cy="80" r="18" /><path d="M94 78 q6 -4 12 0" fill="none" />
-    </g>
-  );
-  if (id === "shades") return (
-    <g>
-      <path d="M52 70 H96 Q96 96 74 96 Q52 96 52 70 Z" fill={INK} /><path d="M104 70 H148 Q148 96 126 96 Q104 96 104 70 Z" fill={INK} />
-      <path d="M94 72 H106" stroke={INK} strokeWidth="5" />
-      <path d="M60 76 l10 0" stroke="white" strokeWidth="3" strokeLinecap="round" opacity="0.7" /><path d="M112 76 l10 0" stroke="white" strokeWidth="3" strokeLinecap="round" opacity="0.7" />
-    </g>
-  );
-  return null;
-}
-
-function Neck({ id }: { id: string | null }) {
-  if (id === "scarf") return (
-    <g>
-      <path d="M54 120 Q100 142 146 120 L148 134 Q100 158 52 134 Z" fill="oklch(0.62 0.2 25)" />
-      <path d="M122 134 L134 170 L118 172 L110 138 Z" fill="oklch(0.56 0.2 25)" />
-      <path d="M62 128 Q100 146 138 128" stroke="white" strokeWidth="3" strokeDasharray="6 6" fill="none" opacity="0.5" />
-    </g>
-  );
-  if (id === "bowtie") return (
-    <g fill="oklch(0.55 0.2 300)">
-      <path d="M100 136 L78 124 L78 148 Z" /><path d="M100 136 L122 124 L122 148 Z" /><circle cx="100" cy="136" r="6" fill="oklch(0.45 0.18 300)" />
-    </g>
-  );
-  if (id === "medal") return (
-    <g>
-      <path d="M78 126 L96 152 M122 126 L104 152" stroke="oklch(0.55 0.18 255)" strokeWidth="8" strokeLinecap="round" />
-      <circle cx="100" cy="160" r="13" fill="oklch(0.84 0.16 85)" stroke="oklch(0.66 0.15 70)" strokeWidth="3" />
-      <path d="M100 152 l2.6 5.4 5.9 .8 -4.3 4.1 1 5.9 -5.2 -2.8 -5.2 2.8 1 -5.9 -4.3 -4.1 5.9 -.8 Z" fill="oklch(0.66 0.15 70)" />
-    </g>
-  );
-  return null;
-}
-
-function Head({ id }: { id: string | null }) {
-  switch (id) {
-    case "beanie": return (
-      <g>
-        <path d="M50 54 Q52 4 100 4 Q148 4 150 54 Z" fill="oklch(0.6 0.16 200)" />
-        <rect x="44" y="46" width="112" height="18" rx="9" fill="oklch(0.5 0.14 205)" />
-        <circle cx="100" cy="0" r="11" fill="oklch(0.95 0.02 90)" />
-      </g>
-    );
-    case "headphones": return (
-      <g>
-        <path d="M44 80 Q44 18 100 18 Q156 18 156 80" fill="none" stroke={INK} strokeWidth="9" strokeLinecap="round" />
-        <rect x="32" y="66" width="22" height="36" rx="10" fill="oklch(0.65 0.2 25)" /><rect x="146" y="66" width="22" height="36" rx="10" fill="oklch(0.65 0.2 25)" />
-      </g>
-    );
-    case "gradcap": return (
-      <g>
-        <path d="M64 34 L64 52 Q100 66 136 52 L136 34 Z" fill={INK} />
-        <path d="M100 6 L168 30 L100 54 L32 30 Z" fill="oklch(0.3 0.04 260)" />
-        <path d="M100 30 L156 36 L156 60" stroke="oklch(0.84 0.16 85)" strokeWidth="3" fill="none" />
-        <circle cx="156" cy="64" r="5" fill="oklch(0.84 0.16 85)" /><circle cx="100" cy="30" r="4" fill="oklch(0.84 0.16 85)" />
-      </g>
-    );
-    case "wizard": return (
-      <g>
-        <path d="M54 40 Q90 -6 112 -22 Q118 6 146 40 Z" fill="oklch(0.42 0.17 285)" />
-        <ellipse cx="100" cy="40" rx="58" ry="10" fill="oklch(0.36 0.15 285)" />
-        <path d="M98 10 l2 5 5 .5 -4 3.5 1.2 5 -4.2 -2.7 -4.2 2.7 1.2 -5 -4 -3.5 5 -.5 Z" fill="oklch(0.88 0.15 90)" />
-        <circle cx="122" cy="26" r="2.5" fill="oklch(0.88 0.15 90)" /><circle cx="80" cy="28" r="2" fill="oklch(0.88 0.15 90)" />
-      </g>
-    );
-    case "crown": return (
-      <g>
-        <path d="M62 42 L66 8 L84 28 L100 2 L116 28 L134 8 L138 42 Z" fill="oklch(0.84 0.16 85)" stroke="oklch(0.66 0.15 70)" strokeWidth="3" strokeLinejoin="round" />
-        <circle cx="100" cy="30" r="5" fill="oklch(0.6 0.22 20)" /><circle cx="80" cy="34" r="3.5" fill="oklch(0.6 0.16 250)" /><circle cx="120" cy="34" r="3.5" fill="oklch(0.6 0.16 250)" />
-      </g>
-    );
-    default: return null;
-  }
-}
-
 export function DuckMark({ className }: { className?: string }) {
+  const gradient = `duck-mark-${useId().replace(/:/g, "")}`;
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
+      <defs><radialGradient id={gradient} cx="32%" cy="20%" r="85%"><stop offset="0%" stopColor="var(--duck-classic-light)" /><stop offset="65%" stopColor="var(--duck-classic)" /><stop offset="100%" stopColor="var(--duck-classic-shadow)" /></radialGradient></defs>
       <rect width="64" height="64" rx="16" fill="var(--secondary)" />
-      <ellipse cx="32" cy="46" rx="20" ry="12" fill="oklch(0.86 0.17 92)" />
-      <circle cx="32" cy="28" r="16" fill="oklch(0.88 0.17 92)" />
-      <ellipse cx="26" cy="27" rx="3" ry="3.6" fill={INK} /><ellipse cx="38" cy="27" rx="3" ry="3.6" fill={INK} />
-      <circle cx="27.2" cy="25.6" r="1.2" fill="white" /><circle cx="39.2" cy="25.6" r="1.2" fill="white" />
-      <path d="M26 35 Q32 30 38 35 Q32 39 26 35 Z" fill={BEAK} />
+      <ellipse cx="32" cy="46" rx="20" ry="12" fill={`url(#${gradient})`} />
+      <ellipse cx="32" cy="48" rx="12" ry="7" fill="var(--duck-classic-light)" opacity="0.3" />
+      <circle cx="32" cy="27" r="17" fill={`url(#${gradient})`} />
+      <ellipse cx="25" cy="17" rx="4.5" ry="2.2" fill={HIGHLIGHT} opacity="0.3" transform="rotate(-24 25 17)" />
+      <ellipse cx="25" cy="27" rx="2.8" ry="3.4" fill={INK} /><ellipse cx="39" cy="27" rx="2.8" ry="3.4" fill={INK} />
+      <circle cx="24.2" cy="25.7" r="1" fill={HIGHLIGHT} /><circle cx="38.2" cy="25.7" r="1" fill={HIGHLIGHT} />
+      <ellipse cx="20" cy="33" rx="3.2" ry="1.8" fill="var(--duck-blush)" opacity="0.3" />
+      <ellipse cx="44" cy="33" rx="3.2" ry="1.8" fill="var(--duck-blush)" opacity="0.3" />
+      <path d="M32 31 C38 31 42 33 42 36 C42 39 37 40 32 40 C27 40 22 39 22 36 C22 33 26 31 32 31 Z" fill={BEAK} />
+      <path d="M25 36 Q32 39 39 36" stroke={BEAK_D} strokeWidth="1.2" fill="none" opacity="0.6" strokeLinecap="round" />
     </svg>
   );
 }

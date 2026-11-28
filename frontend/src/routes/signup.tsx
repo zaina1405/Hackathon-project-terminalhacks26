@@ -6,10 +6,10 @@ export const Route = createFileRoute("/signup")({
     typeof search["redirect"] === "string" ? { redirect: search["redirect"] } : {},
   head: () => ({
     meta: [
-      { title: "Create your account — Quackback" },
-      { name: "description", content: "Sign up for Quackback and start learning by teaching." },
-      { property: "og:title", content: "Create your account — Quackback" },
-      { property: "og:description", content: "Sign up for Quackback and start learning by teaching." },
+      { title: "Create your account — QuackBack" },
+      { name: "description", content: "Sign up for QuackBack and start learning by teaching." },
+      { property: "og:title", content: "Create your account — QuackBack" },
+      { property: "og:description", content: "Sign up for QuackBack and start learning by teaching." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
