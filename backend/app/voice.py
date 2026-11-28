@@ -72,6 +72,9 @@ def _client() -> httpx.AsyncClient:
 async def _post(path: str, body: dict | None = None) -> dict:
     async with _client() as client:
         response = await client.post(path, json=body or {})
+    if response.status_code == 502:
+        # The AI call failed; pass on the backend's one-line reason so VoiceOS can say it.
+        raise RuntimeError(response.json().get("detail", "The AI call failed. Try again."))
     response.raise_for_status()
     return response.json()
 

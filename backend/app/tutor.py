@@ -13,6 +13,10 @@ HINT_KINDS = {1: "nudge", 2: "hint", 3: "reveal"}
 _client: openai.OpenAI | None = None
 
 
+class AIUnavailable(RuntimeError):
+    """The AI answered but gave us nothing usable (for example, a refused score)."""
+
+
 def client() -> openai.OpenAI:
     global _client
     if _client is None:
@@ -149,7 +153,7 @@ def score(session: Session) -> ScoreReport:
         ScoreReport,
     )
     if report is None:
-        raise RuntimeError("Scoring did not return a report")
+        raise AIUnavailable("The AI did not return a score. Try finishing again.")
     for field in ("overall", "accuracy", "completeness", "handling_questions"):
         setattr(report, field, max(0, min(100, getattr(report, field))))
     return report

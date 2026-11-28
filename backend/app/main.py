@@ -1,12 +1,15 @@
 """HTTP API for the web app and the VoiceOS MCP server. Run: uvicorn app.main:app --reload"""
 
+import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
+import openai
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile
 
@@ -37,6 +40,37 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+log = logging.getLogger("tutor")
+
+
+def _ai_error_message(exc: Exception) -> str:
+    """Turn an AI failure into one line that says what to fix."""
+    model = config.AI_MODEL
+    if isinstance(exc, tutor.AIUnavailable):
+        return str(exc)
+    if isinstance(exc, openai.AuthenticationError):
+        return "OpenAI rejected the API key. Check OPENAI_API_KEY."
+    if isinstance(exc, openai.PermissionDeniedError):
+        return f"This OpenAI key can't use the model {model}."
+    if isinstance(exc, openai.NotFoundError):
+        return f"OpenAI doesn't recognise the model {model}. Check AI_MODEL."
+    if isinstance(exc, openai.RateLimitError):
+        return "OpenAI rate limit or quota reached. Wait a moment, or check billing."
+    if isinstance(exc, openai.APIConnectionError):  # includes timeouts
+        return "Couldn't reach OpenAI. Check the network and try again."
+    if isinstance(exc, openai.BadRequestError):
+        hint = " If STUDENT_EFFORT is set, try leaving it empty." if config.STUDENT_EFFORT else ""
+        return f"OpenAI rejected the request: {exc.message}.{hint}"
+    return "The AI call failed. Try again."
+
+
+@app.exception_handler(openai.OpenAIError)
+@app.exception_handler(tutor.AIUnavailable)
+async def ai_failed(_request: Request, exc: Exception) -> JSONResponse:
+    log.warning("AI call failed: %r", exc)
+    return JSONResponse(status_code=502, content={"detail": _ai_error_message(exc)})
+
 
 _START_FIELDS = {
     "topic": {"type": "string", "maxLength": 200},
@@ -131,9 +165,13 @@ async def start_session(request: Request) -> StartReply:
     """Start teaching a topic. Returns Sam's opening line, plus a short lesson in "learn" mode."""
     body = await _start_body(request)
     session = store.create(body.topic, body.source_material, body.channel, body.persona, body.mode)
-    if body.mode == "learn":
-        session.lesson = await run_in_threadpool(tutor.lesson, session)
-    reply = await run_in_threadpool(_reply, session)
+    try:
+        if body.mode == "learn":
+            session.lesson = await run_in_threadpool(tutor.lesson, session)
+        reply = await run_in_threadpool(_reply, session)
+    except Exception:
+        store.delete(session.session_id)  # don't list a session that never started
+        raise
     return StartReply(**reply.model_dump(), lesson=session.lesson)
 
 
@@ -154,12 +192,19 @@ def teach(session_id: str, body: TeachRequest) -> StudentReply:
     session = _get_or_404(session_id)
     if session.phase == "finished":
         raise HTTPException(409, "Session already finished")
+    saved = (len(session.turns), session.hint_level, session.phase)
     session.turns.append(Turn(role="teacher", text=body.text, at=_now()))
     # A new attempt deserves a fresh nudge, so hint escalation starts over.
     session.hint_level = 0
     if _teacher_turns(session) >= config.TURNS_BEFORE_QUIZ:
         session.phase = "quiz"
-    return _reply(session)
+    try:
+        return _reply(session)
+    except Exception:
+        # Undo, so retrying the same sentence doesn't record it twice.
+        del session.turns[saved[0]:]
+        session.hint_level, session.phase = saved[1], saved[2]
+        raise
 
 
 @app.post("/sessions/{session_id}/hint", response_model=HintReply)
@@ -169,8 +214,8 @@ def get_hint(session_id: str) -> HintReply:
     if session.phase == "finished":
         raise HTTPException(409, "Session already finished")
     level = min(session.hint_level + 1, 3)
+    text = tutor.hint(session, level)  # if this fails, the level doesn't go up
     session.hint_level = level
-    text = tutor.hint(session, level)
     session.turns.append(Turn(role="student", text=text, at=_now()))
     return HintReply(
         session_id=session.session_id,
