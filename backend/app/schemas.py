@@ -9,13 +9,13 @@ Phase = Literal["learning", "quiz", "finished"]
 Channel = Literal["web", "voiceos"]
 # "kid": a curious 10-year-old. "professor": a skeptical professor who pushes back.
 Persona = Literal["kid", "professor"]
-# "learn": the backend gives a short lesson first. "teach": straight to teaching.
+# "learn": the reply also carries a short lesson to read first. "teach": straight in.
 StartMode = Literal["learn", "teach"]
 
-# Uploaded notes and the notes box are capped so a huge paste cannot blow up a prompt.
-MAX_SOURCE_CHARS = 50_000
 MAX_TOPIC_CHARS = 200
 MAX_TURN_CHARS = 8_000
+# Matches uploads.MAX_CHARS: uploaded files and typed notes are cut to this together.
+MAX_SOURCE_CHARS = 50_000
 
 
 class Turn(BaseModel):
@@ -25,10 +25,8 @@ class Turn(BaseModel):
 
 
 class Lesson(BaseModel):
-    """The short brief read before teaching, in `mode="learn"`."""
-
-    title: str
-    points: list[str] = Field(..., description="Three to five one-sentence study points.")
+    title: str = Field(..., description="Short title, like 'Quick lesson: Photosynthesis'.")
+    points: list[str] = Field(..., description="3 to 5 short, plain sentences covering the key ideas.")
 
 
 class StartSessionRequest(BaseModel):
@@ -71,7 +69,7 @@ class StudentReply(BaseModel):
 
 
 class StartReply(StudentReply):
-    # Only set in `mode="learn"`. The UI shows it before the first teaching turn.
+    # Only set when the session was started with mode="learn".
     lesson: Lesson | None = None
 
 

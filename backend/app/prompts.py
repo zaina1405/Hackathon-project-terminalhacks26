@@ -73,21 +73,6 @@ HINT_KIND_INSTRUCTIONS = {
     ),
 }
 
-LESSON_SYSTEM = """\
-You are writing a 30-second study brief. A student will read it, then teach the topic back \
-to someone else from memory, so the points must be the things worth explaining.
-
-Topic: {topic}
-{source_block}
-Give a short title and three to five points. Each point is one concrete sentence a person \
-could say out loud, not a heading and not a definition dump.
-{grounding}"""
-
-LESSON_GROUNDING = {
-    "material": "Base every point on the reference material above. Do not add facts that are not in it.",
-    "topic": "There is no reference material, so stick to well-established basics and keep it simple.",
-}
-
 SCORING_SYSTEM = """\
 You are an experienced teacher grading how prepared a student is on a topic. \
 The student taught the topic to a confused learner ({persona_label}), who asked \
@@ -108,6 +93,14 @@ List important subtopics they never mentioned as gaps too, with quote set to \
 "(not covered)". Be honest. A short or shallow session should score low.
 
 Keep the summary to two or three plain sentences that can be read aloud."""
+
+LESSON_SYSTEM = """\
+Write a quick lesson the user will read before teaching the topic back to a \
+confused student. Topic: {topic}
+{source_block}
+Give a short title and 3 to 5 key points. Each point is one or two plain \
+sentences a student could say out loud. If reference material is given, base \
+the points on it. Cover what someone would most likely be tested on."""
 
 
 def persona_prompt(persona: str) -> str:

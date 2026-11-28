@@ -3,11 +3,13 @@
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
+from starlette.datastructures import UploadFile
 
-from . import config, store, tutor
+from . import config, store, tutor, uploads
 from .schemas import (
     MAX_SOURCE_CHARS,
     HintReply,
@@ -28,9 +30,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Per-upload ceiling. Notes are text; anything bigger is a mistake or a binary file.
-MAX_UPLOAD_BYTES = 512_000
-
 _START_FIELDS = {
     "topic": {"type": "string", "maxLength": 200},
     "source_material": {"type": "string", "maxLength": MAX_SOURCE_CHARS},
@@ -39,8 +38,8 @@ _START_FIELDS = {
     "mode": {"type": "string", "enum": ["learn", "teach"], "default": "teach"},
 }
 
-# The web app posts multipart (it uploads notes files); curl, the MCP server and the docs
-# page post JSON. Both are accepted, so the schema is spelled out for /docs by hand.
+# /sessions takes JSON or a form, so FastAPI cannot infer the body from the signature.
+# Spelling it out keeps /docs useful instead of showing an empty request body.
 _START_OPENAPI = {
     "requestBody": {
         "required": True,
@@ -89,65 +88,44 @@ def _reply(session: Session) -> StudentReply:
     )
 
 
-async def _read_upload(upload) -> str:
-    data = await upload.read(MAX_UPLOAD_BYTES)
-    try:
-        return data.decode("utf-8")
-    except UnicodeDecodeError:
-        # A PDF or slide deck, most likely. Feeding decoded junk to the model is worse
-        # than ignoring the file, and the UI can still type the topic in.
-        return ""
-
-
-async def _start_request(request: Request) -> StartSessionRequest:
-    """Accept JSON or the multipart form the web app uses when it uploads notes files."""
-    content_type = request.headers.get("content-type", "")
-    try:
-        if content_type.startswith("application/json"):
-            return StartSessionRequest.model_validate(await request.json())
-        if content_type.startswith(("multipart/form-data", "application/x-www-form-urlencoded")):
-            return StartSessionRequest.model_validate(await _form_payload(request))
-    except ValidationError as exc:
-        raise RequestValidationError(exc.errors()) from exc
-    except ValueError as exc:  # malformed JSON body
-        raise HTTPException(400, f"Could not read the request body: {exc}") from exc
-    raise HTTPException(415, "Send application/json or multipart/form-data")
-
-
-async def _form_payload(request: Request) -> dict:
-    form = await request.form()
-    notes = str(form.get("source_material") or "")
-    uploads = [
-        await _read_upload(item)
-        for item in form.getlist("files")
-        if hasattr(item, "read")  # multipart uploads; urlencoded forms have no files
-    ]
-    material = "\n\n".join(part.strip() for part in [notes, *uploads] if part.strip())
-    return {
-        "topic": form.get("topic"),
-        "source_material": material[:MAX_SOURCE_CHARS] or None,
-        "channel": form.get("channel") or "web",
-        "persona": form.get("persona") or "kid",
-        "mode": form.get("mode") or "teach",
-    }
-
-
 @app.get("/health")
 def health() -> dict:
-    return {"ok": True, "mock_llm": config.MOCK_LLM, "model": config.CLAUDE_MODEL}
+    return {"ok": True, "mock_llm": config.MOCK_LLM, "model": config.AI_MODEL}
+
+
+async def _start_body(request: Request) -> StartSessionRequest:
+    """Accept JSON (VoiceOS, scripts) or a multipart form with files (the web app)."""
+    content_type = request.headers.get("content-type", "")
+    try:
+        if content_type.startswith(("multipart/form-data", "application/x-www-form-urlencoded")):
+            form = await request.form()
+            files = [f for f in form.getlist("files") if isinstance(f, UploadFile)]
+            file_text, _skipped = await uploads.read_files(files)
+            notes = form.get("source_material")
+            data = {
+                "topic": form.get("topic") or "",
+                "source_material": uploads.combine(notes if isinstance(notes, str) else None, file_text),
+                "channel": form.get("channel") or "web",
+                "persona": form.get("persona") or "kid",
+                "mode": form.get("mode") or "teach",
+            }
+        else:
+            data = await request.json()
+        return StartSessionRequest.model_validate(data)
+    except ValidationError as e:
+        raise RequestValidationError(e.errors()) from e
+    except ValueError as e:  # body that isn't valid JSON
+        raise HTTPException(400, "Send JSON or a form") from e
 
 
 @app.post("/sessions", response_model=StartReply, openapi_extra=_START_OPENAPI)
 async def start_session(request: Request) -> StartReply:
-    """Start teaching a topic. Returns the student's opening line.
-
-    `mode="learn"` also returns a short lesson to read before teaching.
-    """
-    body = await _start_request(request)
+    """Start teaching a topic. Returns Sam's opening line, plus a short lesson in "learn" mode."""
+    body = await _start_body(request)
     session = store.create(body.topic, body.source_material, body.channel, body.persona, body.mode)
     if body.mode == "learn":
-        session.lesson = tutor.lesson(session)
-    reply = _reply(session)
+        session.lesson = await run_in_threadpool(tutor.lesson, session)
+    reply = await run_in_threadpool(_reply, session)
     return StartReply(**reply.model_dump(), lesson=session.lesson)
 
 

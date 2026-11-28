@@ -8,7 +8,7 @@ Bodies are JSON everywhere except `POST /sessions`, which accepts **either** JSO
 
 `POST /sessions`
 
-JSON (curl, the MCP server, anything simple):
+JSON (curl, the MCP server, scripts):
 
 ```json
 { "topic": "Photosynthesis", "source_material": "optional notes...", "channel": "web", "persona": "kid", "mode": "teach" }
@@ -20,10 +20,12 @@ JSON (curl, the MCP server, anything simple):
 | --- | --- | --- |
 | `topic` | yes | Up to 200 characters. |
 | `source_material` | no | The notes box. Up to 50,000 characters. |
-| `files` | no | Repeatable. UTF-8 text files only (`.txt`, `.md`, `.csv`, ...). Contents are appended to `source_material`. Binary files such as PDFs are ignored. |
+| `files` | no | Repeatable. Text files (`.txt`, `.md`, `.csv`, `.json`, `.html`, `.tex`, `.rtf`) and PDFs are read and added to the source material. Other files, such as images and slides, are skipped. |
 | `channel` | no | `"web"` (default) or `"voiceos"` (the MCP server sends this). |
 | `persona` | no | `"kid"` (default): a curious 10-year-old. `"professor"`: a skeptical professor who pushes back harder. |
 | `mode` | no | `"teach"` (default) goes straight to teaching. `"learn"` also returns a short lesson to read first. |
+
+Typed notes and file text together are cut to 50,000 characters.
 
 Response (`StartReply`, which is a `StudentReply` plus an optional `lesson`):
 
@@ -33,11 +35,11 @@ Response (`StartReply`, which is a `StudentReply` plus an optional `lesson`):
   "student_message": "Oh cool, I've never really gotten photosynthesis. Where should we start?",
   "turn_count": 0,
   "phase": "learning",
-  "lesson": { "title": "Quick lesson: Photosynthesis", "points": ["...", "...", "..."] }
+  "lesson": { "title": "Quick lesson: Photosynthesis", "points": ["...", "..."] }
 }
 ```
 
-`lesson` is `null` unless `mode` is `"learn"`. Show it before the first teaching turn.
+`lesson` is `null` unless `mode` is `"learn"`. Show it before the first teaching turn. The other endpoints return `StudentReply`, which is the same without `lesson`.
 
 ## Get a hint
 
@@ -133,16 +135,17 @@ Response (`ScoreReport`). Calling it again returns the same report. Returns `400
 
 ## Health
 
-`GET /health` returns `{ "ok": true, "mock_llm": true, "model": "claude-opus-5-5" }`.
+`GET /health` returns `{ "ok": true, "mock_llm": true, "model": "gpt-6-luna" }`.
 
 ## Errors
 
 | Status | When |
 | --- | --- |
-| `400` | `finish` called before any teaching turn, or a malformed JSON body. |
+| `400` | `finish` called before any teaching turn, or a body that is neither valid JSON nor a form. |
 | `404` | Unknown `session_id`. |
 | `409` | `turns` or `hint` called on a finished session. |
-| `415` | `POST /sessions` with a content type that is neither JSON nor a form. |
 | `422` | Bad input: blank/oversized `topic` or `text`, unknown `channel`, `persona`, or `mode`. |
 
 Limits: `topic` up to 200 characters, `text` up to 8,000, `source_material` (and the combined text of uploaded files) up to 50,000. Values are trimmed, so a whitespace-only topic or turn is a `422`.
+
+Deploying? See [DEPLOY.md](DEPLOY.md).

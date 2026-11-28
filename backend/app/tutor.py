@@ -1,8 +1,8 @@
-"""Claude calls: the student's turns, hints, the pre-lesson, and the final score."""
+"""OpenAI calls: the student's turns, hints, the learn-mode lesson, and the final score."""
 
 import re
 
-import anthropic
+import openai
 
 from . import config, prompts
 from .schemas import Lesson, ScoreReport, Session
@@ -10,14 +10,32 @@ from .schemas import Lesson, ScoreReport, Session
 # Hint escalation, in order: a question, then the missing concept, then the answer.
 HINT_KINDS = {1: "nudge", 2: "hint", 3: "reveal"}
 
-_client: anthropic.Anthropic | None = None
+_client: openai.OpenAI | None = None
 
 
-def client() -> anthropic.Anthropic:
+def client() -> openai.OpenAI:
     global _client
     if _client is None:
-        _client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from the environment
+        _client = openai.OpenAI(api_key=config.OPENAI_API_KEY)
     return _client
+
+
+def _extra() -> dict:
+    """Optional knobs, only sent when set, since not every model accepts them."""
+    return {"reasoning_effort": config.STUDENT_EFFORT} if config.STUDENT_EFFORT else {}
+
+
+def _parse(system: str, user: str, schema):
+    """Ask for JSON matching a Pydantic model. Returns the parsed object or None."""
+    response = client().chat.completions.parse(
+        model=config.AI_MODEL,
+        messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+        response_format=schema,
+    )
+    message = response.choices[0].message
+    if getattr(message, "refusal", None):
+        return None
+    return message.parsed
 
 
 OPENER = "(The session is starting. Greet the user and ask them to start teaching you {topic}.)"
@@ -28,10 +46,10 @@ _LEADING_MARKERS = re.compile(r"^[#*\d.\-\s]+")
 
 
 def _history(session: Session) -> list[dict]:
-    """Map the transcript to Claude messages: the user is the teacher, Claude is the student.
+    """Map the transcript to chat messages: the user is the teacher, the model is the student.
 
-    Consecutive turns with the same role are merged: the API wants a clean back-and-forth,
-    and Sam can speak twice in a row (for example after two hint requests).
+    Consecutive turns with the same role are merged, because Sam can speak twice in a row
+    (for example after two hint requests) and the model should see one clean back-and-forth.
     """
     messages: list[dict] = []
 
@@ -47,22 +65,17 @@ def _history(session: Session) -> list[dict]:
     return messages
 
 
-def _ask(system: str, messages: list[dict], max_tokens: int, fallback: str) -> str:
+def _text(system: str, messages: list[dict], fallback: str) -> str:
     """One short spoken-style reply. Falls back to a safe line rather than failing the turn."""
-    response = client().beta.messages.create(
-        model=config.CLAUDE_MODEL,
-        max_tokens=max_tokens,
-        system=system,
-        messages=messages,
-        output_config={"effort": config.STUDENT_EFFORT},
-        # If a safety classifier declines, retry on a fallback model instead of failing the turn.
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
+    response = client().chat.completions.create(
+        model=config.AI_MODEL,
+        messages=[{"role": "system", "content": system}, *messages],
+        **_extra(),
     )
-    if response.stop_reason == "refusal":
+    message = response.choices[0].message if response.choices else None
+    if message is None or getattr(message, "refusal", None):
         return fallback
-    text = "".join(block.text for block in response.content if block.type == "text").strip()
-    return text or fallback
+    return (message.content or "").strip() or fallback
 
 
 def student_reply(session: Session) -> str:
@@ -78,59 +91,44 @@ def student_reply(session: Session) -> str:
         phase=session.phase,
         phase_instructions=phase_text,
     )
-    return _ask(
+    return _text(
         system,
         _history(session),
-        max_tokens=1024,
         fallback="Hmm, I got a bit lost there. Can you explain that part another way?",
     )
 
 
 def hint(session: Session, level: int) -> str:
     """One hint in character. Level 1 nudges, 2 names the missing piece, 3 reveals it."""
-    kind = HINT_KINDS[level]
     if config.MOCK_LLM:
         return _mock_hint(session, level)
 
+    kind = HINT_KINDS[level]
     system = prompts.HINT_SYSTEM.format(
         persona=prompts.persona_prompt(session.persona),
         topic=session.topic,
         level=level,
         kind_instructions=prompts.HINT_KIND_INSTRUCTIONS[kind],
     )
-    return _ask(
+    return _text(
         system,
         _history(session),
-        max_tokens=512,
         fallback="I'm still stuck. Can you try explaining that step again, a bit slower?",
     )
 
 
 def lesson(session: Session) -> Lesson:
-    """The short brief shown before teaching in `mode="learn"`."""
+    """Short lesson for "learn" mode, shown before the user teaches it back."""
     if config.MOCK_LLM:
-        return _heuristic_lesson(session)
-
-    system = prompts.LESSON_SYSTEM.format(
-        topic=session.topic,
-        source_block=prompts.source_block(session.source_material),
-        grounding=prompts.LESSON_GROUNDING["material" if session.source_material else "topic"],
+        return _mock_lesson(session)
+    result = _parse(
+        prompts.LESSON_SYSTEM.format(
+            topic=session.topic, source_block=prompts.source_block(session.source_material)
+        ),
+        f"Write the lesson on {session.topic}.",
+        Lesson,
     )
-    try:
-        response = client().messages.parse(
-            model=config.CLAUDE_MODEL,
-            max_tokens=1024,
-            system=system,
-            messages=[{"role": "user", "content": f"Write the study brief for {session.topic}."}],
-            output_format=Lesson,
-        )
-        parsed = response.parsed_output
-    except Exception:
-        # The lesson is a nice-to-have: never fail starting a session because of it.
-        parsed = None
-    if parsed is None or not parsed.points:
-        return _heuristic_lesson(session)
-    return parsed
+    return result or _mock_lesson(session)
 
 
 def score(session: Session) -> ScoreReport:
@@ -141,20 +139,17 @@ def score(session: Session) -> ScoreReport:
     transcript = "\n".join(
         f"{'STUDENT (the user)' if t.role == 'teacher' else 'SAM'}: {t.text}" for t in session.turns
     )
-    response = client().messages.parse(
-        model=config.CLAUDE_MODEL,
-        max_tokens=16000,
-        system=prompts.SCORING_SYSTEM.format(
+    report = _parse(
+        prompts.SCORING_SYSTEM.format(
             persona_label=prompts.PERSONA_LABELS.get(session.persona, "confused learner"),
             topic=session.topic,
             source_block=prompts.source_block(session.source_material),
         ),
-        messages=[{"role": "user", "content": f"<transcript>\n{transcript}\n</transcript>"}],
-        output_format=ScoreReport,
+        f"<transcript>\n{transcript}\n</transcript>",
+        ScoreReport,
     )
-    if response.stop_reason == "refusal" or response.parsed_output is None:
+    if report is None:
         raise RuntimeError("Scoring did not return a report")
-    report = response.parsed_output
     for field in ("overall", "accuracy", "completeness", "handling_questions"):
         setattr(report, field, max(0, min(100, getattr(report, field))))
     return report
@@ -227,11 +222,12 @@ def _mock_hint(session: Session, level: int) -> str:
     return line.format(topic=session.topic)
 
 
-def _heuristic_lesson(session: Session) -> Lesson:
+def _mock_lesson(session: Session) -> Lesson:
     points = key_points(session.source_material or "")
-    if not points:
-        points = [p.format(topic=session.topic) for p in _GENERIC_POINTS]
-    return Lesson(title=f"Quick lesson: {session.topic}", points=points)
+    return Lesson(
+        title=f"Quick lesson: {session.topic}",
+        points=points or [p.format(topic=session.topic) for p in _GENERIC_POINTS],
+    )
 
 
 def _mock_score(session: Session) -> ScoreReport:
@@ -249,7 +245,7 @@ def _mock_score(session: Session) -> ScoreReport:
             Gap(
                 quote=teacher_turns[0] if teacher_turns else "(not covered)",
                 issue="(mock) This is placeholder feedback from MOCK_LLM mode.",
-                fix="Set ANTHROPIC_API_KEY and MOCK_LLM=false for real grading.",
+                fix="Set OPENAI_API_KEY and MOCK_LLM=false for real grading.",
             )
         ],
         summary=f"(mock) You taught {session.topic} over {len(teacher_turns)} turns. "
