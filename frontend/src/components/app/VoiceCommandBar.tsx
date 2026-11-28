@@ -2,7 +2,7 @@ import { Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export const SESSION_COMMANDS = ["give me a hint", "draw it", "quiz me", "show Sam's brain", "show my report", "teach it again", "end session"];
+export const SESSION_COMMANDS = ["give me a hint", "quiz me", "show Sam's brain", "show my report", "teach it again", "end session"];
 
 /** Persistent command hints, a clear listening indicator and the last command heard. */
 export function VoiceCommandBar({ listening, available, busy, onMic, heard, commands = SESSION_COMMANDS, handsFree, onHandsFree, problem }: {

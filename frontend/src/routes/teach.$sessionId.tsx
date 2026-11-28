@@ -3,7 +3,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, Square, Send, Flag, Volume2, VolumeX, PanelRightClose, PanelRightOpen, PencilLine, RotateCw, Network, SlidersHorizontal, Bell, BellOff } from "lucide-react";
-import { Whiteboard } from "@/components/app/Whiteboard";
+// Whiteboard hidden for now: nothing reads the drawing yet. Uncomment to bring it back.
+// import { Whiteboard } from "@/components/app/Whiteboard";
 import { newRoom } from "@/lib/board-share";
 import { Duck, type DuckMood } from "@/components/app/Duck";
 import { Transcript } from "@/components/app/Transcript";
@@ -82,7 +83,7 @@ function Teach() {
   const [voiceSettingsOpen, setVoiceSettingsOpen] = useState(false);
   const [panel, setPanel] = useState(true);
   useEffect(() => { const st = getSettings(); setVoiceOn(st.voiceOn); setPanel(st.showTranscript); }, []);
-  const [board, setBoard] = useState(true);
+  const [board, setBoard] = useState(false); // whiteboard hidden for now
   const [room] = useState(() => newRoom());
   const [micError, setMicError] = useState<string | null>(null);
   const [splash, setSplash] = useState(false);
@@ -189,7 +190,9 @@ function Teach() {
     if (cmd.kind === "ready") { closeLesson(); return; }
     if (cmd.kind === "retry") { teachAgain.mutate(); return; }
     if (cmd.kind === "hands-free-off") { setHandsFree(false); return; }
-    if (cmd.kind === "draw" || cmd.kind === "compare") { setBoard(true); setBoardView("understood"); setCompare(cmd.kind === "compare"); return; }
+    // Whiteboard hidden: "draw it" now opens the diagram of what Sam understood instead.
+    // if (cmd.kind === "draw" || cmd.kind === "compare") { setBoard(true); setBoardView("understood"); setCompare(cmd.kind === "compare"); return; }
+    if (cmd.kind === "draw" || cmd.kind === "compare") { setInsights("diagram"); setCompare(cmd.kind === "compare"); return; }
     if (cmd.kind === "quiz") { setQuizShown(true); setInsights("quiz"); setSplash(true); playCue("splash"); speak("Let's test the waters! This time, quiz me on what you've taught."); return; }
     if (cmd.kind === "new-topic") { navigate({ to: "/app" }); return; }
     if (cmd.kind === "finish" || cmd.kind === "report") { if (turns.some((turn) => turn.role === "teacher")) { if (usingMock && !quizShown) { setQuizShown(true); setInsights("quiz"); setMicError("Review the demo quiz, then say ‘show me the report’ or ‘end session’ again."); } else done.mutate(); } else setMicError(nameCopy("Teach Sam something before ending the session.")); return; }
@@ -302,9 +305,10 @@ function Teach() {
           </Button>
           <Button variant="ghost" size="icon" aria-label="Customize companion voice" title="Customize voice" onClick={() => { window.speechSynthesis?.cancel(); setSpeaking(false); setVoiceSettingsOpen(true); }}><SlidersHorizontal /></Button>
           <Button variant={insights ? "secondary" : "ghost"} size="icon" title={nameCopy("What Sam understood")} aria-label={nameCopy("What Sam understood")} aria-pressed={Boolean(insights)} onClick={() => setInsights((v) => v ? null : "diagram")}><Network /></Button>
+          {/* Whiteboard hidden for now.
           <Button onClick={() => setBoard((b) => !b)} variant={board ? "secondary" : "ghost"} size="sm" aria-pressed={board} aria-label="Whiteboard" title={board ? "Hide whiteboard" : "Show whiteboard"}>
             <PencilLine /> Whiteboard
-          </Button>
+          </Button> */}
           <Button variant="ghost" size="icon" onClick={() => setPanel((p) => !p)} aria-label={panel ? "Hide transcript" : "Show transcript"} title={panel ? "Hide transcript" : "Show transcript"}
             className="hidden size-9 text-muted-foreground lg:grid">
             {panel ? <PanelRightClose className="size-4" /> : <PanelRightOpen className="size-4" />}
@@ -325,13 +329,14 @@ function Teach() {
             </div>
           </div>
           <SamBrain turns={turns} draft={caption} open={brainOpen} onToggle={setBrainOpen} usedBy={usingMock && quizShown ? factUsage(demoTeachingQuiz(turns)?.questions ?? []) : undefined} />
+          {/* Whiteboard hidden for now.
           {board && <div className="w-full max-w-4xl">
             <div role="tablist" aria-label="Whiteboard view" className="mb-2 flex gap-1">
               <Button role="tab" aria-selected={boardView === "draw"} size="sm" variant={boardView === "draw" ? "secondary" : "ghost"} onClick={() => setBoardView("draw")}>Draw</Button>
               <Button role="tab" aria-selected={boardView === "understood"} size="sm" variant={boardView === "understood" ? "secondary" : "ghost"} onClick={() => setBoardView("understood")}>{nameCopy("What Sam understood")}</Button>
             </div>
             {boardView === "draw" ? <Whiteboard share={room} sessionId={sessionId} className="w-full" /> : <UnderstandingView />}
-          </div>}
+          </div>} */}
           <LearningMeter turns={teacherTurns} busy={send.isPending} />
           {usingMock && quizShown && <DemoTeachingQuiz turns={turns} />}
           {insights && !(usingMock && insights === "quiz") && <SessionInsights topic={session.data?.topic ?? "This topic"} turns={turns} notes={session.data?.source_material ?? null} tab={insights} onTab={(tab) => { setInsights(tab); if (tab === "quiz") setQuizShown(true); }} compare={compare} />}
