@@ -1,6 +1,67 @@
+- [x] Dark-mode version of the marked homepage image
+- [x] Friendly empty/loading/error states: mic denied, no speech, network lost, empty report history, failed diagram
+- [x] Small-screen session/quiz/report layout, captions for spoken lines, focus states, contrast, sound mute toggle, voice speed
+- [x] studyService.ts: respond/getBrain/runQuiz/getDiagram with types, single API base config, live call with scripted fallback (no UI change)
+- [x] Settings Connection indicator (Live AI vs Demo mode) and a dev test page calling each service function
+- [x] 'Demo mode' badge on the session screen; 'Preview' labels on Friends and VoiceOS
+- [x] Landing 'Works with VoiceOS' section: headline, three example commands, illustration, Coming soon labels
+- [x] Hands-free core flow by voice: start, topic, explain, draw, quiz, report, retry; audit and fix click-only steps
+- [x] Teaching Score: 'How is this scored?' popover and green/yellow/red concept breakdown
+- [x] Voice bar: draw it, quiz me, show Sam's brain, show my report, teach it again, end session; listening indicator, recognized-command display, fallbacks
+- [x] Report: one-sentence takeaway, mistake replay under weak points, Teach it again, attempt 1 vs 2 improvement
+- [x] Presentation mode (Settings toggle or ?present=1): larger text, less UI, offline auto-play photosynthesis demo
+- [x] Highlight the Sam's brain facts used for each quiz answer
+- [x] Whiteboard "What Sam understood" view: scripted diagram, dashed missing step, Sam's vs correct toggle, draw-in animation
+- [x] Restore homepage dark toggle with a dedicated undimmed photograph; verified persistence and desktop/mobile
+- [x] Add a looping CSS preview under the homepage hero: explanation, question, wrong quiz answer, highlighted gap
+- [x] Clarify landing-page blank-slate learning, curious example questions, and quiz method
+- [x] Add a three-question scripted recall demo quiz with exact explanation evidence, a deliberate incomplete answer, and Teaching Score; factual gap diagnosis remains blocked on the separate study service
+- [x] Add a collapsible transcript-only Sam's brain panel to teaching and Live, including interim speech
+- [x] Add persistent voice-command hints, core voice actions, and listening indicator; verified browser speech with a recognition stub, not an actual VoiceOS client
+- [x] Add lesson-first teaching for individual gaps and full gap revision; verified lesson persistence, practice replies, and mobile fit
 - [x] Review GitHub repo and align frontend with its API
 - [x] Redesign: duck mascot, bold colors, app sidebar, voice-first teach screen
 - [x] Landing page with log-in and sign-up
 - [x] Water-themed landing page
 - [x] Privacy policy page
 - [x] Source export for the team
+- [x] Live screen: type commands to start, teach and finish
+- [x] Cookie policy page and cookie consent banner
+- [x] Whiteboard: copy a share link that live-updates on a tablet/iPad
+- [x] Cohesion pass: one visual language across every screen
+- [x] Notebooks/folders to organize sessions by subject
+- [x] Make the duck look better (redraw Sam) — requested 16:51 UTC
+- [x] Water animation when Sam says "Let's test the waters"
+- [x] Make the quiz water animation bigger and more eye-catching
+- [x] Add topic quick starts and Sam's learning-progress reactions
+- [x] Add spoken-reply replay and optional sound effects
+- [x] Add focused gap review and study-sheet export
+- [x] Save whiteboard sketches in session reports
+- [x] Add daily streaks, pond badges, and downloadable score cards
+- [ ] Verify the complete guest flow and exports on desktop/mobile
+- [x] Audit uploaded checklist; add frontend personas, mic entry, transcript diagrams, duck quiz preview, flashcards, silence prompt, interruption and session commands
+- [ ] Verified AI grading, correct-version diagrams, and transcript-only LLM behavior — blocked on the user's separately built study service; demo matching is not AI verification
+- [x] Add anime-girl mascot setting unlocked by five rapid clicks on Sam's closet; later changed to a five-click toggle
+- [x] Add distinct animated states for anime Sam, with reduced-motion support
+- [x] Toggle secret companion option visibility with each five rapid closet clicks
+- [x] Share duck accessories with anime Sam in the closet, sessions, and image exports
+- [x] Apply companion name explicitly and use it throughout app copy and exports; verified quiz, report, study sheet, and score image carry the applied name
+- [x] Show the session whiteboard by default with clear controls in teaching and Live
+- [x] Fix persistent, once-per-session XP awards and verify leveling and unlocks
+- [x] Add frontend Friends page, request actions, profile progress, and backend handoff; verify desktop/mobile
+- [ ] Connect real-user friends — blocked on authentication and friends endpoints in the separately built backend (docs/friends-api.md)
+- [x] Add saved companion voice selection, pitch, preview, and consistent speech in teaching and Live; verified settings persistence and desktop/mobile controls
+- [x] Update QuackBack capitalization, switch main typography to Inter, and refine the duck while preserving outfits and animations; verified outfits and PNG export
+- [x] Read the uploaded design guide and apply a more professional editorial homepage with original photography, clear hierarchy, and mobile navigation
+- [x] Extend the professional design guide across all public pages and app screens; verified 13 pages on desktop/mobile and the learn-first, whiteboard, voice, report, and export flow
+- [x] Add guest-only example sessions with transcripts, notes, and reports; verified no sample XP, duplicate history, and study-sheet downloads
+- [x] Research AI-looking website patterns and refine app hierarchy, quieter controls, transcript surfaces, and the study workspace
+- [x] Add a collapsible app side menu; verified navigation, reload persistence, focus mode, and study flows on desktop/mobile
+- [x] Make the sidebar scroll independently; verified expanded/collapsed menus, keyboard access, and short mobile screens
+- [x] Simplify dashboard start flow and group supporting content into tabs; verified presets, notebook assignment, learn-first, reports, and mobile layout
+- [x] Keep theme selection in Settings and closet only; verified both theme pickers and removed sidebar controls
+- [x] Add supporting homepage study photography and improve the copy; verified all images load, outfit switching, mobile navigation, no overflow, and demo entry
+- [x] Add browser-agent navigation, notebook/session lookup, and current-session/report reading; verified with a browser bridge, user-entered study flow, signed-out protection and hidden-target rejection
+- [x] Define the VoiceOS private backend integration contract in docs/voiceos-integration.md
+- [ ] Connect and verify actual VoiceOS browser and remote access — requires a compatible VoiceOS client and authenticated tools in the separately built backend
+- [x] Update landing copy: blank-slate hero line, curious-only sample questions, "Review your notes, then teach.", and a fourth method step about Sam's quiz

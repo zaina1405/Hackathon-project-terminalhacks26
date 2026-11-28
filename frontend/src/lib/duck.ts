@@ -8,7 +8,7 @@ export interface Theme { id: string; name: string; level: number; swatch: string
 
 export const XP_PER_LEVEL = 100;
 /** Each finished session adds its overall score as XP. */
-export const xpFrom = (scores: number[]) => scores.reduce((a, s) => a + Math.max(0, Math.min(100, s)), 0);
+export const xpFrom = (scores: number[]) => scores.reduce((a, s) => a + (Number.isFinite(s) ? Math.max(0, Math.min(100, s)) : 0), 0);
 export const levelFor = (xp: number) => Math.floor(xp / XP_PER_LEVEL) + 1;
 
 export const items: Item[] = [
@@ -30,6 +30,7 @@ export const palettes: Palette[] = [
   { id: "bubblegum", name: "Bubblegum", light: "oklch(0.96 0.05 350)", mid: "oklch(0.84 0.11 355)", dark: "oklch(0.7 0.14 0)", level: 3 },
   { id: "sky", name: "Sky", light: "oklch(0.96 0.05 230)", mid: "oklch(0.84 0.1 235)", dark: "oklch(0.68 0.12 245)", level: 4 },
   { id: "lilac", name: "Lilac", light: "oklch(0.95 0.05 300)", mid: "oklch(0.8 0.11 300)", dark: "oklch(0.64 0.14 300)", level: 6 },
+  { id: "black", name: "Black", light: "oklch(0.45 0.01 260)", mid: "oklch(0.3 0.01 260)", dark: "oklch(0.18 0.01 260)", level: 7 },
   { id: "gold", name: "Solid gold", light: "oklch(0.97 0.12 95)", mid: "oklch(0.82 0.16 80)", dark: "oklch(0.62 0.14 60)", level: 9 },
 ];
 
@@ -49,7 +50,7 @@ export const DEFAULT_LOOK: Look = { name: "Sam", color: "classic", head: null, f
 export interface Progress { xp: number; level: number; best: number }
 export function progressFrom(scores: number[]): Progress {
   const xp = xpFrom(scores);
-  return { xp, level: levelFor(xp), best: scores.length ? Math.max(...scores) : 0 };
+  return { xp, level: levelFor(xp), best: scores.reduce((best, score) => Number.isFinite(score) ? Math.max(best, Math.min(100, score)) : best, 0) };
 }
 export function isUnlocked(req: { id?: string; level: number }, p: Progress, unlockAll = false) {
   if (unlockAll) return true;
@@ -62,7 +63,7 @@ const KEY = "quackback.look";
 const ALL = "quackback.unlockAll";
 const listeners = new Set<() => void>();
 let cacheRaw: string | null = null, cache: Look = DEFAULT_LOOK;
-function read(): Look {
+export function getLook(): Look {
   const raw = localStorage.getItem(KEY);
   if (raw !== cacheRaw) {
     cacheRaw = raw;
@@ -75,8 +76,8 @@ function subscribe(cb: () => void) {
   return () => { listeners.delete(cb); window.removeEventListener("storage", cb); };
 }
 const emit = () => listeners.forEach((l) => l());
-export function setLook(patch: Partial<Look>) { localStorage.setItem(KEY, JSON.stringify({ ...read(), ...patch })); emit(); }
+export function setLook(patch: Partial<Look>) { localStorage.setItem(KEY, JSON.stringify({ ...getLook(), ...patch })); emit(); }
 export function resetLook() { localStorage.removeItem(KEY); emit(); }
-export const useLook = () => useSyncExternalStore(subscribe, read, () => DEFAULT_LOOK);
+export const useLook = () => useSyncExternalStore(subscribe, getLook, () => DEFAULT_LOOK);
 export function setUnlockAll(on: boolean) { if (on) localStorage.setItem(ALL, "1"); else localStorage.removeItem(ALL); emit(); }
 export const useUnlockAll = () => useSyncExternalStore(subscribe, () => localStorage.getItem(ALL) === "1", () => false);
