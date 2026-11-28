@@ -24,7 +24,8 @@ const commands = ["“Start teaching photosynthesis”", "“Here's how it works
 
 function Live() {
   const q = useQuery({ queryKey: ["sessions"], queryFn: listSessions, refetchInterval: 1500 });
-  const session = q.data?.find((s) => s.channel === "voiceos");
+  // Newest session first, whichever app started it (VoiceOS builder apps may not label it "voiceos").
+  const session = q.data?.[0];
   const live = session && session.phase !== "finished";
 
   return (
