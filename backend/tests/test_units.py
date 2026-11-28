@@ -20,9 +20,9 @@ def test_missing_key_forces_mock_even_when_the_flag_says_false():
 
 
 def test_a_key_means_real_calls_unless_the_flag_forces_mock():
-    assert mock_mode("sk-ant-test", None) is False
-    assert mock_mode("sk-ant-test", "false") is False
-    assert mock_mode("sk-ant-test", "true") is True
+    assert mock_mode("sk-test", None) is False
+    assert mock_mode("sk-test", "false") is False
+    assert mock_mode("sk-test", "true") is True
 
 
 # store: bounded memory and read order.
@@ -45,7 +45,7 @@ def test_recent_returns_newest_first_and_honours_the_limit():
     assert store.recent(limit=0) == []
 
 
-# tutor: the transcript Claude sees must read as a conversation.
+# tutor: the transcript the model sees must read as a conversation.
 
 
 def test_history_maps_teacher_to_user_and_sam_to_assistant():

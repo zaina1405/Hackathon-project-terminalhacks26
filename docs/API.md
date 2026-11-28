@@ -96,7 +96,7 @@ Response (`ScoreReport`). Calling it again returns the same report. Returns `400
 
 ## Health
 
-`GET /health` returns `{ "ok": true, "mock_llm": true, "model": "claude-opus-5-5" }`.
+`GET /health` returns `{ "ok": true, "mock_llm": true, "model": "gpt-6-luna" }`.
 
 ## Errors
 

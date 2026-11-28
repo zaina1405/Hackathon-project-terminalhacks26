@@ -53,7 +53,7 @@ def _reply(session: Session) -> StudentReply:
 
 @app.get("/health")
 def health() -> dict:
-    return {"ok": True, "mock_llm": config.MOCK_LLM, "model": config.CLAUDE_MODEL}
+    return {"ok": True, "mock_llm": config.MOCK_LLM, "model": config.AI_MODEL}
 
 
 async def _start_body(request: Request) -> StartSessionRequest:
