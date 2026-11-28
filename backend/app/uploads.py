@@ -5,6 +5,7 @@ Text-like files and PDFs are read. Anything else (images, slides) is skipped for
 
 import io
 
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
 from .schemas import MAX_SOURCE_CHARS
@@ -29,7 +30,8 @@ async def read_files(files: list[UploadFile]) -> str:
         name = (f.filename or "").lower()
         data = await f.read()
         if name.endswith(".pdf") or f.content_type == "application/pdf":
-            text = _pdf_text(data)
+            # pypdf is slow and synchronous; keep it off the event loop so other requests keep flowing.
+            text = await run_in_threadpool(_pdf_text, data)
         elif name.endswith(TEXT_EXTENSIONS) or (f.content_type or "").startswith("text/"):
             text = data.decode("utf-8", errors="replace")
         else:

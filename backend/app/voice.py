@@ -10,7 +10,6 @@ Two ways to run it:
 - Local: `python3 backend/voiceos_mcp.py` runs them over stdio and calls TUTOR_API_URL.
 """
 
-import os
 from contextlib import asynccontextmanager
 
 import httpx
@@ -18,8 +17,11 @@ from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.routing import Route
 
-# Set for the local stdio mode. Empty means "call the API in this same process" (hosted mode).
-API_URL = os.getenv("TUTOR_API_URL", "").rstrip("/")
+# Empty means "call the API in this same process" (hosted mode). voiceos_mcp.py sets it
+# from TUTOR_API_URL for the local stdio mode. Not read from the environment here, because
+# backend/.env usually has TUTOR_API_URL too, and the hosted app would then call itself
+# over the network (and fail on any port but 8000).
+API_URL = ""
 
 mcp = FastMCP(
     "quackback",
@@ -66,6 +68,16 @@ def _current(ctx: Context) -> str | None:
 
 
 NO_SESSION = "No session is running. Ask the user which topic they want to teach."
+SESSION_GONE = (
+    "That session has ended, maybe because the tutor restarted. "
+    "Tell me a topic to start a new one."
+)
+
+
+def _choice(value: str, allowed: tuple[str, ...]) -> str:
+    """The voice model may say "Professor" or "kids"; fall back to the default instead of failing."""
+    value = (value or "").strip().lower().rstrip("s")
+    return value if value in allowed else allowed[0]
 
 
 def _client() -> httpx.AsyncClient:
@@ -76,13 +88,28 @@ def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://app", timeout=120)
 
 
-async def _post(path: str, body: dict | None = None) -> dict:
-    async with _client() as client:
-        response = await client.post(path, json=body or {})
-    if response.status_code == 502:
-        # The AI call failed; pass on the backend's one-line reason so VoiceOS can say it.
-        raise RuntimeError(response.json().get("detail", "The AI call failed. Try again."))
-    response.raise_for_status()
+async def _post(path: str, body: dict | None = None, ctx: Context | None = None) -> dict:
+    """Call the API. Failures raise with one short line VoiceOS can read aloud."""
+    try:
+        async with _client() as client:
+            response = await client.post(path, json=body or {})
+    except httpx.TimeoutException as e:
+        raise RuntimeError("The tutor took too long to answer. Try again.") from e
+    except httpx.TransportError as e:
+        raise RuntimeError(f"Can't reach the tutor at {API_URL}. Is the backend running?") from e
+
+    if ctx is not None and response.status_code in (404, 409):
+        # The session is gone (backend restarted) or was finished in the web app.
+        # Forget it, or every later command on this connection would fail the same way.
+        _sessions.pop(_key(ctx), None)
+        raise RuntimeError(SESSION_GONE)
+    if response.is_error:
+        try:
+            detail = response.json().get("detail")
+        except ValueError:
+            detail = None
+        # 502 carries a one-line reason (bad key, rate limit...); 422 carries a list.
+        raise RuntimeError(detail if isinstance(detail, str) else "The tutor hit an error. Try again.")
     return response.json()
 
 
@@ -93,7 +120,12 @@ async def start_teaching(topic: str, ctx: Context, persona: str = "kid", mode: s
     (skeptical professor) — use "professor" when the user asks to be pushed harder, and
     "kid" for "explain it like I'm five". `mode` is "teach", or "learn" when the user
     wants a short lesson first. Read the returned line to the user exactly as written."""
-    body = {"topic": topic, "channel": "voiceos", "persona": persona, "mode": mode}
+    body = {
+        "topic": topic,
+        "channel": "voiceos",
+        "persona": _choice(persona, ("kid", "professor")),
+        "mode": _choice(mode, ("teach", "learn")),
+    }
     reply = await _post("/sessions", body)
     _sessions[_key(ctx)] = reply["session_id"]
     lesson = reply.get("lesson")
@@ -109,7 +141,7 @@ async def teach(explanation: str, ctx: Context) -> str:
     current = _current(ctx)
     if current is None:
         return NO_SESSION
-    reply = await _post(f"/sessions/{current}/turns", {"text": explanation})
+    reply = await _post(f"/sessions/{current}/turns", {"text": explanation}, ctx)
     return reply["student_message"]
 
 
@@ -121,7 +153,7 @@ async def get_hint(ctx: Context) -> str:
     current = _current(ctx)
     if current is None:
         return NO_SESSION
-    reply = await _post(f"/sessions/{current}/hint")
+    reply = await _post(f"/sessions/{current}/hint", ctx=ctx)
     return reply["hint"]
 
 
@@ -132,10 +164,11 @@ async def finish_and_score(ctx: Context) -> str:
     current = _current(ctx)
     if current is None:
         return NO_SESSION
-    report = await _post(f"/sessions/{current}/finish")
+    report = await _post(f"/sessions/{current}/finish", ctx=ctx)
     _sessions.pop(_key(ctx), None)
     gaps = "; ".join(g["issue"] for g in report["gaps"][:3])
+    review = f"Main things to review: {gaps}. " if gaps else ""
     return (
         f"Preparedness score: {report['overall']} out of 100. {report['summary']} "
-        f"Main things to review: {gaps}. The full report is in the web app."
+        f"{review}The full report is in the web app."
     )
