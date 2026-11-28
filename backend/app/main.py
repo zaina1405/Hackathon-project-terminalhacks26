@@ -1,5 +1,6 @@
 """HTTP API for the web app and the VoiceOS MCP server. Run: uvicorn app.main:app --reload"""
 
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException, Request
@@ -9,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile
 
-from . import config, store, tutor, uploads
+from . import config, store, tutor, uploads, voice
 from .schemas import (
     MAX_SOURCE_CHARS,
     HintReply,
@@ -22,7 +23,14 @@ from .schemas import (
     Turn,
 )
 
-app = FastAPI(title="Teach-back tutor API")
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    # The VoiceOS tools at /mcp need their session manager running for the app's lifetime.
+    async with voice.running():
+        yield
+
+
+app = FastAPI(title="Teach-back tutor API", lifespan=_lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=config.CORS_ORIGINS,
@@ -185,3 +193,7 @@ def finish(session_id: str) -> ScoreReport:
     session.score = tutor.score(session)
     session.phase = "finished"
     return session.score
+
+
+# VoiceOS remote integration: the MCP tools in voice.py, served at /mcp on this same app.
+app.router.routes.extend(voice.routes)

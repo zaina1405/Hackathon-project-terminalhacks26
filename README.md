@@ -21,7 +21,7 @@ You pick a topic and start talking. **Sam**, an AI playing a curious but confuse
  VoiceOS (desktop voice layer)          Web app (Lovable / OpenDesign)
    │ speech → MCP tool calls                │ fetch()
    ▼                                        ▼
- backend/voiceos_mcp.py ──── HTTP ────► backend/app (FastAPI) ───► OpenAI API
+ backend/app/voice.py (/mcp) ─ HTTP ──► backend/app (FastAPI) ───► OpenAI API
    start_teaching / teach /                 sessions, Sam's replies,
    finish_and_score                         scoring
 ```
@@ -34,7 +34,7 @@ From VoiceOS's public docs, VoiceOS is a **desktop app** (Mac, and Windows per t
 
 - Build guide: https://www.voiceos.com/guide/build-mcp-integration
 - Docs: https://docs.voiceos.com/
-- To connect: VoiceOS → Settings → Integrations → Custom Integrations → Add, command `python3 /absolute/path/to/backend/voiceos_mcp.py`
+- To connect: the backend serves the VoiceOS tools at `/mcp` (a remote integration), so in VoiceOS add a custom integration with `https://<your-backend>/mcp`. Running `backend/voiceos_mcp.py` locally over stdio also works. Steps: [docs/DEPLOY.md](docs/DEPLOY.md#4-connect-voiceos-5-min)
 
 **Ask the organizers or VoiceOS sponsors early** whether they have a web SDK or expect a different integration, because that would change the frontend plan. As a fallback for judges without VoiceOS, the web app can use the browser's built-in speech recognition and send the text to the same `/turns` endpoint.
 
@@ -49,7 +49,7 @@ backend/
     schemas.py    request and response models
     store.py      in-memory sessions (swap for Supabase later)
     config.py     env settings
-  voiceos_mcp.py  VoiceOS integration (MCP server)
+  voiceos_mcp.py  VoiceOS tools over stdio (local option; the hosted ones are at /mcp)
   requirements.txt
 frontend/         Lovable web app (TanStack Start + Vite). Backend calls live in src/lib/api.ts
 CLAUDE.md         team context that Claude Code reads automatically
