@@ -89,3 +89,14 @@ Response (`ScoreReport`). Calling it again returns the same report. Returns `400
 ## Health
 
 `GET /health` returns `{ "ok": true, "mock_llm": true, "model": "claude-opus-5-5" }`.
+
+## Errors
+
+| Status | When |
+| --- | --- |
+| `400` | `finish` called before any teaching turn. |
+| `404` | Unknown `session_id`. |
+| `409` | `turns` called on a finished session. |
+| `422` | Bad body: blank/oversized `topic` or `text`, unknown `channel`. |
+
+Limits: `topic` up to 200 characters, `text` up to 8,000, `source_material` up to 50,000. Values are trimmed, so a whitespace-only topic or turn is a `422`.

@@ -66,7 +66,15 @@ cp ../.env.example .env        # add your ANTHROPIC_API_KEY
 uvicorn app.main:app --reload  # http://localhost:8000/docs for an interactive API page
 ```
 
-With no API key set, the backend runs in **mock mode** (`MOCK_LLM`) and returns canned student lines and a fake score. Frontend folks can build against it without a key.
+With no API key set, the backend runs in **mock mode** (`MOCK_LLM`) and returns canned student lines and a fake score. Frontend folks can build against it without a key. A missing key always means mock mode, even if `.env` says `MOCK_LLM=false`, so a copied `.env` never crashes.
+
+### Run the tests
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest        # 32 tests, no API key or network needed
+```
 
 To expose the backend to a Lovable preview, use a tunnel (for example `ngrok http 8000`) or deploy it (Render, Railway, Fly), then set `CORS_ORIGINS`.
 

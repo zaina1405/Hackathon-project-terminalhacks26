@@ -10,6 +10,9 @@ from .schemas import Session
 
 _sessions: dict[str, Session] = {}
 
+# Keep memory bounded on a long demo day: drop the oldest session past this many.
+MAX_SESSIONS = 200
+
 
 def create(topic: str, source_material: str | None, channel: str) -> Session:
     session = Session(
@@ -20,6 +23,9 @@ def create(topic: str, source_material: str | None, channel: str) -> Session:
         created_at=datetime.now(timezone.utc),
     )
     _sessions[session.session_id] = session
+    if len(_sessions) > MAX_SESSIONS:
+        oldest = min(_sessions.values(), key=lambda s: s.created_at)
+        _sessions.pop(oldest.session_id, None)
     return session
 
 
@@ -28,4 +34,9 @@ def get(session_id: str) -> Session | None:
 
 
 def recent(limit: int = 20) -> list[Session]:
-    return sorted(_sessions.values(), key=lambda s: s.created_at, reverse=True)[:limit]
+    return sorted(_sessions.values(), key=lambda s: s.created_at, reverse=True)[: max(0, limit)]
+
+
+def clear() -> None:
+    """Drop every session. Used by the tests."""
+    _sessions.clear()

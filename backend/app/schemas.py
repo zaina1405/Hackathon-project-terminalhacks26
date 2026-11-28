@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Turn(BaseModel):
@@ -13,15 +13,33 @@ class Turn(BaseModel):
 
 
 class StartSessionRequest(BaseModel):
-    topic: str = Field(..., examples=["Photosynthesis"])
+    topic: str = Field(..., min_length=1, max_length=200, examples=["Photosynthesis"])
     # Optional: notes or a syllabus snippet the student should be quizzed against.
-    source_material: str | None = None
+    source_material: str | None = Field(default=None, max_length=50_000)
     # Who is driving the session. "voiceos" when it comes in through the MCP server.
     channel: Literal["web", "voiceos"] = "web"
 
+    @field_validator("topic")
+    @classmethod
+    def _topic_not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("topic must not be blank")
+        return value
+
 
 class TeachRequest(BaseModel):
-    text: str = Field(..., description="What the user just said or typed while teaching.")
+    text: str = Field(
+        ..., min_length=1, max_length=8_000, description="What the user just said or typed while teaching."
+    )
+
+    @field_validator("text")
+    @classmethod
+    def _text_not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("text must not be blank")
+        return value
 
 
 class StudentReply(BaseModel):
