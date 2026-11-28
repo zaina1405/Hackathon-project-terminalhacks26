@@ -123,6 +123,8 @@ class Session(BaseModel):
     phase: Phase = "learning"
     # How many hints have been given since the last teaching turn: 0 to 3.
     hint_level: int = 0
+    # True for the one session voice commands act on ("Continue in VoiceOS" sets it).
+    voice_active: bool = False
     lesson: Lesson | None = None
     turns: list[Turn] = []
     score: ScoreReport | None = None

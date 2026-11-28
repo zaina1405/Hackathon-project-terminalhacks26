@@ -3,7 +3,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Flag, Radio, Send, PencilLine } from "lucide-react";
-import { Whiteboard } from "@/components/app/Whiteboard";
+// Whiteboard hidden for now: nothing reads the drawing yet. Uncomment to bring it back.
+// import { Whiteboard } from "@/components/app/Whiteboard";
 import { Button } from "@/components/ui/button";
 import { newRoom } from "@/lib/board-share";
 import { Transcript } from "@/components/app/Transcript";
@@ -56,7 +57,7 @@ function Live() {
   const nameCopy = useNameCopy();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["sessions"], queryFn: listSessions, refetchInterval: 1500 });
-  const session = q.data?.find((s) => s.channel === "voiceos");
+  const session = q.data?.find((s) => s.voice_active && s.phase !== "finished") ?? q.data?.find((s) => s.channel === "voiceos");
   const gapLesson = useGapLesson(session?.session_id ?? "");
   const live = Boolean(session && session.phase !== "finished");
   useWebMCP({
@@ -73,7 +74,7 @@ function Live() {
     }),
   });
   const [typed, setTyped] = useState("");
-  const [board, setBoard] = useState(true);
+  const [board, setBoard] = useState(false); // whiteboard hidden for now
   const [room] = useState(() => newRoom());
   const [insights, setInsights] = useState<"diagram" | "quiz" | null>(null);
   const [compare, setCompare] = useState(false);
@@ -179,13 +180,14 @@ function Live() {
       {session && (
         <div className="mt-8 space-y-8">
           <SamBrain turns={session.turns} draft={mic.draft} />
+          {/* Whiteboard hidden for now.
           {live && <section>
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">Whiteboard</h2>
               <Button variant={board ? "secondary" : "ghost"} size="sm" aria-label="Whiteboard" aria-pressed={board} onClick={() => setBoard((value) => !value)}><PencilLine />{board ? "Hide board" : "Show board"}</Button>
             </div>
             {board && <Whiteboard key={session.session_id} sessionId={session.session_id} share={room} />}
-          </section>}
+          </section>} */}
           {live && <LearningMeter turns={session.turns.filter((t) => t.role === "teacher").length} busy={busy} />}
           {usingMock && quizShown && <DemoTeachingQuiz turns={session.turns} />}
           {insights && !(usingMock && insights === "quiz") && <SessionInsights topic={session.topic} turns={session.turns} notes={session.source_material} tab={insights} onTab={(tab) => { setInsights(tab); if (tab === "quiz") setQuizShown(true); }} compare={compare} />}

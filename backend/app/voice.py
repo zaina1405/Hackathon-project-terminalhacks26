@@ -67,7 +67,10 @@ def _current(ctx: Context) -> str | None:
     return _sessions.get(_key(ctx))
 
 
-NO_SESSION = "No session is running. Ask the user which topic they want to teach."
+NO_SESSION = (
+    "No session is running. If the user started one on the website, call continue_session. "
+    "Otherwise ask the user which topic they want to teach."
+)
 SESSION_GONE = (
     "That session has ended, maybe because the tutor restarted. "
     "Tell me a topic to start a new one."
@@ -220,3 +223,16 @@ async def quiz_me_on_gaps(ctx: Context) -> str:
     reply = await _post("/sessions/latest/quiz-gaps")
     _sessions[_key(ctx)] = reply["session_id"]
     return reply["student_message"]
+
+
+@mcp.tool()
+async def continue_session(ctx: Context) -> str:
+    """Continue the session the user started on the website (for example one with uploaded
+    notes) instead of starting a new one. Call this when the user says "continue my session",
+    "pick up where I left off", or "I started on the website"."""
+    session = await _get("/sessions/current")
+    if session is None or session.get("phase") == "finished":
+        return NO_SESSION
+    _sessions[_key(ctx)] = session["session_id"]
+    last = next((t["text"] for t in reversed(session["turns"]) if t["role"] == "student"), "")
+    return f"Okay, back to {session['topic']}. {last}".strip()

@@ -39,11 +39,34 @@ def create(
         created_at=datetime.now(timezone.utc),
     )
     with _lock:
+        for s in _sessions.values():
+            s.voice_active = False
+        session.voice_active = True
         _sessions[session.session_id] = session
         if len(_sessions) > MAX_SESSIONS:
             oldest = min(_sessions.values(), key=lambda s: s.created_at)
             _sessions.pop(oldest.session_id, None)
     return session
+
+
+def activate(session_id: str) -> Session | None:
+    """Make this the session voice commands use. Only one is active at a time."""
+    with _lock:
+        target = _sessions.get(session_id)
+        if target is None:
+            return None
+        for s in _sessions.values():
+            s.voice_active = s is target
+        return target
+
+
+def active() -> Session | None:
+    """The session voice commands use: the activated one, else the newest."""
+    with _lock:
+        chosen = next((s for s in _sessions.values() if s.voice_active), None)
+        if chosen is None and _sessions:
+            chosen = max(_sessions.values(), key=lambda s: s.created_at)
+        return chosen
 
 
 def get(session_id: str) -> Session | None:

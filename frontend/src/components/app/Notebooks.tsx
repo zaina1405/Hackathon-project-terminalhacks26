@@ -4,7 +4,8 @@ import { FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { addNotebook, deleteNotebook, renameNotebook, setCurrentNotebook, sessionsIn, useNotebooks } from "@/lib/notebooks";
 import { ui, btn } from "@/lib/ui";
 import { cn } from "@/lib/utils";
-import type { Session } from "@/lib/api";
+import { deleteSession, type Session } from "@/lib/api";
+import { useQueryClient } from "@tanstack/react-query";
 import { useWebMCP } from "use-webmcp-tool";
 import { useSessionTools } from "@/hooks/use-session-tools";
 import { runWebMCPTool } from "@/lib/webmcp-telemetry";
@@ -148,12 +149,13 @@ export function NotebookSection({ sessions }: { sessions: Session[] }) {
                   </>
                 );
                 return (
-                  <li key={s.session_id}>
+                  <li key={s.session_id} className="flex items-center gap-2">
                     {s.phase === "finished" ? (
-                      <Link to="/report/$sessionId" params={{ sessionId: s.session_id }} className={cn(ui.card, "flex items-center gap-3 p-4 transition ")}>{body}</Link>
+                      <Link to="/report/$sessionId" params={{ sessionId: s.session_id }} className={cn(ui.card, "flex min-w-0 flex-1 items-center gap-3 p-4 transition ")}>{body}</Link>
                     ) : (
-                      <Link to="/teach/$sessionId" params={{ sessionId: s.session_id }} className={cn(ui.card, "flex items-center gap-3 p-4 transition ")}>{body}</Link>
+                      <Link to="/teach/$sessionId" params={{ sessionId: s.session_id }} className={cn(ui.card, "flex min-w-0 flex-1 items-center gap-3 p-4 transition ")}>{body}</Link>
                     )}
+                    <DeleteSessionButton id={s.session_id} topic={s.topic} />
                   </li>
                 );
               })}
@@ -163,4 +165,18 @@ export function NotebookSection({ sessions }: { sessions: Session[] }) {
       )}
     </section>
   );
+}
+
+
+function DeleteSessionButton({ id, topic }: { id: string; topic: string }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  return <button type="button" disabled={busy} aria-label={`Delete session ${topic}`} title="Delete session"
+    className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+    onClick={async () => {
+      setBusy(true);
+      try { await deleteSession(id); await qc.invalidateQueries({ queryKey: ["sessions"] }); }
+      catch { /* already gone */ await qc.invalidateQueries({ queryKey: ["sessions"] }); }
+      finally { setBusy(false); }
+    }}><Trash2 className="size-4" /></button>;
 }

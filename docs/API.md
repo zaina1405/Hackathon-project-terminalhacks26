@@ -135,7 +135,10 @@ Response (`ScoreReport`). Calling it again returns the same report. Returns `400
 
 ## Voice controls
 
-Any `{session_id}` below (and in the endpoints above) can be `current` (or `latest`): the newest session. Voice assistants use this so nobody has to say an id.
+Any `{session_id}` below (and in the endpoints above) can be `current` (or `latest`): the active voice session. That is the one marked with `POST /sessions/{id}/activate` ("Continue in VoiceOS" in the web app), or otherwise the newest session. Starting a session makes it the active one. `Session` has `voice_active: true` on it. Voice assistants use this so nobody has to say an id.
+
+- `DELETE /sessions/{session_id}` deletes a session from history. Returns `{ "ok": true, "session_id": "..." }`.
+- `POST /sessions/{session_id}/activate` makes it the active voice session. Returns the `Session`.
 
 The start request also takes optional `personality` (`curious`, `goofy`, `skeptic`, `shy`, `examiner`) and `level` (`kid`, `highschool`, `college`, `senior`). They flavour how Sam talks. `skeptic` and `examiner` switch `persona` to `professor` unless `persona` is sent too.
 
@@ -143,7 +146,7 @@ The start request also takes optional `personality` (`curious`, `goofy`, `skepti
 - `GET /sessions/latest/score` returns the newest `ScoreReport`, or `404` if nothing is scored yet. `GET /sessions/{id}/score` works for one session.
 - `POST /sessions/latest/quiz-gaps` ("quiz me on what I missed") starts a new session on the same topic in quiz mode, focused on the last score's gaps. Returns a `StartReply`.
 
-MCP tools for these: `switch_persona`, `get_last_score`, `quiz_me_on_gaps`.
+MCP tools for these: `switch_persona`, `get_last_score`, `quiz_me_on_gaps`, and `continue_session` (picks up the active session from the website).
 
 ## Health
 
