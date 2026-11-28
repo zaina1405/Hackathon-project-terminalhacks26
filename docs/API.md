@@ -1,0 +1,91 @@
+# API contract
+
+Base URL: `http://localhost:8000` locally. All bodies are JSON. Interactive docs at `/docs` while the server runs.
+
+## Start a session
+
+`POST /sessions`
+
+```json
+{ "topic": "Photosynthesis", "source_material": "optional notes...", "channel": "web" }
+```
+
+`channel` is `"web"` or `"voiceos"` (the MCP server sends `"voiceos"`).
+
+Response (`StudentReply`):
+
+```json
+{
+  "session_id": "21e163e00e01",
+  "student_message": "Oh cool, I've never really gotten photosynthesis. Where should we start?",
+  "turn_count": 0,
+  "phase": "learning"
+}
+```
+
+## Teach (one turn)
+
+`POST /sessions/{session_id}/turns`
+
+```json
+{ "text": "Plants use sunlight to turn water and carbon dioxide into glucose." }
+```
+
+Response: a `StudentReply` as above. `phase` changes from `"learning"` to `"quiz"` after a few turns (`TURNS_BEFORE_QUIZ`, default 4). Returns `409` once the session is finished.
+
+## Finish and score
+
+`POST /sessions/{session_id}/finish`
+
+Response (`ScoreReport`). Calling it again returns the same report. Returns `400` if the user hasn't taught anything yet.
+
+```json
+{
+  "overall": 72,
+  "accuracy": 80,
+  "completeness": 60,
+  "handling_questions": 70,
+  "strengths": ["Clear explanation of the inputs and outputs"],
+  "gaps": [
+    {
+      "quote": "it just happens in the leaves",
+      "issue": "Didn't explain the role of chloroplasts or chlorophyll.",
+      "fix": "Chlorophyll in chloroplasts absorbs light energy that drives the reaction."
+    },
+    {
+      "quote": "(not covered)",
+      "issue": "Never mentioned the light-dependent vs light-independent stages.",
+      "fix": "..."
+    }
+  ],
+  "summary": "Solid grasp of the basics, but shaky on how light energy is captured."
+}
+```
+
+## Read a session
+
+`GET /sessions/{session_id}` returns:
+
+```json
+{
+  "session_id": "21e163e00e01",
+  "topic": "Photosynthesis",
+  "source_material": null,
+  "channel": "web",
+  "phase": "learning | quiz | finished",
+  "turns": [
+    { "role": "student", "text": "...", "at": "2026-11-28T15:40:00Z" },
+    { "role": "teacher", "text": "...", "at": "2026-11-28T15:40:12Z" }
+  ],
+  "score": null,
+  "created_at": "2026-11-28T15:40:00Z"
+}
+```
+
+`role: "teacher"` is the user. `role: "student"` is Sam.
+
+`GET /sessions` returns a list of these, newest first. To show a VoiceOS session live in the web app, poll it every second or two and show the newest session with `channel: "voiceos"`.
+
+## Health
+
+`GET /health` returns `{ "ok": true, "mock_llm": true, "model": "claude-opus-5-5" }`.

@@ -1,0 +1,68 @@
+"""VoiceOS integration: an MCP server that lets you teach Sam by voice.
+
+VoiceOS (Mac/Windows voice layer) runs custom integrations as MCP servers. It turns your
+speech into tool calls and reads the results back to you. This server forwards those calls
+to the backend API, so the same session also shows up live in the web app.
+
+Connect it in VoiceOS: Settings > Integrations > Custom Integrations > Add, with the command
+    python3 /absolute/path/to/backend/voiceos_mcp.py
+(use the Python from backend/.venv if you made one). The backend must be running.
+"""
+
+import os
+
+import httpx
+from mcp.server.fastmcp import FastMCP
+
+API_URL = os.getenv("TUTOR_API_URL", "http://localhost:8000")
+
+mcp = FastMCP("teach-back-tutor")
+
+# The voice user shouldn't have to say a session id, so remember the current one.
+_current_session: str | None = None
+
+
+def _post(path: str, body: dict | None = None) -> dict:
+    response = httpx.post(f"{API_URL}{path}", json=body or {}, timeout=120)
+    response.raise_for_status()
+    return response.json()
+
+
+@mcp.tool()
+def start_teaching(topic: str) -> str:
+    """Start a teach-back session. Call this when the user says they want to teach,
+    explain, or study a topic. Read the returned line to the user exactly as written."""
+    global _current_session
+    reply = _post("/sessions", {"topic": topic, "channel": "voiceos"})
+    _current_session = reply["session_id"]
+    return reply["student_message"]
+
+
+@mcp.tool()
+def teach(explanation: str) -> str:
+    """Pass along what the user just said while teaching, word for word, and do not
+    summarize it. Read the returned question from the student to the user exactly as written."""
+    if _current_session is None:
+        return "No session is running. Ask the user which topic they want to teach."
+    reply = _post(f"/sessions/{_current_session}/turns", {"text": explanation})
+    return reply["student_message"]
+
+
+@mcp.tool()
+def finish_and_score() -> str:
+    """End the session and get the preparedness score. Call this when the user says
+    they're done teaching or asks how they did."""
+    global _current_session
+    if _current_session is None:
+        return "No session is running."
+    report = _post(f"/sessions/{_current_session}/finish")
+    _current_session = None
+    gaps = "; ".join(g["issue"] for g in report["gaps"][:3])
+    return (
+        f"Preparedness score: {report['overall']} out of 100. {report['summary']} "
+        f"Main things to review: {gaps}. The full report is in the web app."
+    )
+
+
+if __name__ == "__main__":
+    mcp.run(transport="stdio")
