@@ -6,11 +6,19 @@ In VoiceOS: Settings > Integrations > Custom Integrations > Add, with the comman
 
 import os
 import sys
+from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-os.environ.setdefault("TUTOR_API_URL", "http://localhost:8000")
+from dotenv import load_dotenv
 
-from app.voice import mcp  # noqa: E402
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+# VoiceOS starts this from its own folder, so point at backend/.env explicitly.
+load_dotenv(HERE / ".env")
+
+from app import voice  # noqa: E402
+
+voice.API_URL = os.getenv("TUTOR_API_URL", "http://localhost:8000").rstrip("/")
+mcp = voice.mcp
 
 if __name__ == "__main__":
     mcp.run(transport="stdio")
