@@ -1,9 +1,14 @@
-"""Claude calls: the confused student's replies and the final preparedness score."""
+"""Claude calls: the student's turns, hints, the pre-lesson, and the final score."""
+
+import re
 
 import anthropic
 
 from . import config, prompts
-from .schemas import ScoreReport, Session
+from .schemas import Lesson, ScoreReport, Session
+
+# Hint escalation, in order: a question, then the missing concept, then the answer.
+HINT_KINDS = {1: "nudge", 2: "hint", 3: "reveal"}
 
 _client: anthropic.Anthropic | None = None
 
@@ -17,42 +22,115 @@ def client() -> anthropic.Anthropic:
 
 OPENER = "(The session is starting. Greet the user and ask them to start teaching you {topic}.)"
 
+# Same idea as keyPoints() in the frontend: short, meaningful lines worth studying.
+_SENTENCE_SPLIT = re.compile(r"\n+|(?<=[.!?])\s+")
+_LEADING_MARKERS = re.compile(r"^[#*\d.\-\s]+")
+
 
 def _history(session: Session) -> list[dict]:
-    """Map the transcript to Claude messages: the user is the teacher, Claude is the student."""
-    messages = [{"role": "user", "content": OPENER.format(topic=session.topic)}]
+    """Map the transcript to Claude messages: the user is the teacher, Claude is the student.
+
+    Consecutive turns with the same role are merged: the API wants a clean back-and-forth,
+    and Sam can speak twice in a row (for example after two hint requests).
+    """
+    messages: list[dict] = []
+
+    def add(role: str, text: str) -> None:
+        if messages and messages[-1]["role"] == role:
+            messages[-1]["content"] += f"\n{text}"
+        else:
+            messages.append({"role": role, "content": text})
+
+    add("user", OPENER.format(topic=session.topic))
     for turn in session.turns:
-        role = "user" if turn.role == "teacher" else "assistant"
-        messages.append({"role": role, "content": turn.text})
+        add("user" if turn.role == "teacher" else "assistant", turn.text)
     return messages
 
 
-def student_reply(session: Session) -> str:
-    """Return Sam's next line, given the transcript so far (ending on a teacher turn or empty)."""
-    if config.MOCK_LLM:
-        return _mock_student(session)
-
-    phase_text = prompts.QUIZ_PHASE if session.phase == "quiz" else prompts.LEARNING_PHASE
-    system = prompts.STUDENT_SYSTEM.format(
-        topic=session.topic,
-        source_block=prompts.source_block(session.source_material),
-        phase=session.phase,
-        phase_instructions=phase_text,
-    )
+def _ask(system: str, messages: list[dict], max_tokens: int, fallback: str) -> str:
+    """One short spoken-style reply. Falls back to a safe line rather than failing the turn."""
     response = client().beta.messages.create(
         model=config.CLAUDE_MODEL,
-        max_tokens=1024,
+        max_tokens=max_tokens,
         system=system,
-        messages=_history(session),
+        messages=messages,
         output_config={"effort": config.STUDENT_EFFORT},
         # If a safety classifier declines, retry on a fallback model instead of failing the turn.
         betas=["server-side-fallback-2026-07-01"],
         fallbacks="default",
     )
     if response.stop_reason == "refusal":
-        return "Hmm, I got a bit lost there. Can you explain that part another way?"
-    text = "".join(b.text for b in response.content if b.type == "text").strip()
-    return text or "Sorry, could you say that again?"
+        return fallback
+    text = "".join(block.text for block in response.content if block.type == "text").strip()
+    return text or fallback
+
+
+def student_reply(session: Session) -> str:
+    """Return the student's next line, given the transcript so far (ending on a teacher turn or empty)."""
+    if config.MOCK_LLM:
+        return _mock_student(session)
+
+    phase_text = prompts.QUIZ_PHASE if session.phase == "quiz" else prompts.LEARNING_PHASE
+    system = prompts.STUDENT_SYSTEM.format(
+        persona=prompts.persona_prompt(session.persona),
+        topic=session.topic,
+        source_block=prompts.source_block(session.source_material),
+        phase=session.phase,
+        phase_instructions=phase_text,
+    )
+    return _ask(
+        system,
+        _history(session),
+        max_tokens=1024,
+        fallback="Hmm, I got a bit lost there. Can you explain that part another way?",
+    )
+
+
+def hint(session: Session, level: int) -> str:
+    """One hint in character. Level 1 nudges, 2 names the missing piece, 3 reveals it."""
+    kind = HINT_KINDS[level]
+    if config.MOCK_LLM:
+        return _mock_hint(session, level)
+
+    system = prompts.HINT_SYSTEM.format(
+        persona=prompts.persona_prompt(session.persona),
+        topic=session.topic,
+        level=level,
+        kind_instructions=prompts.HINT_KIND_INSTRUCTIONS[kind],
+    )
+    return _ask(
+        system,
+        _history(session),
+        max_tokens=512,
+        fallback="I'm still stuck. Can you try explaining that step again, a bit slower?",
+    )
+
+
+def lesson(session: Session) -> Lesson:
+    """The short brief shown before teaching in `mode="learn"`."""
+    if config.MOCK_LLM:
+        return _heuristic_lesson(session)
+
+    system = prompts.LESSON_SYSTEM.format(
+        topic=session.topic,
+        source_block=prompts.source_block(session.source_material),
+        grounding=prompts.LESSON_GROUNDING["material" if session.source_material else "topic"],
+    )
+    try:
+        response = client().messages.parse(
+            model=config.CLAUDE_MODEL,
+            max_tokens=1024,
+            system=system,
+            messages=[{"role": "user", "content": f"Write the study brief for {session.topic}."}],
+            output_format=Lesson,
+        )
+        parsed = response.parsed_output
+    except Exception:
+        # The lesson is a nice-to-have: never fail starting a session because of it.
+        parsed = None
+    if parsed is None or not parsed.points:
+        return _heuristic_lesson(session)
+    return parsed
 
 
 def score(session: Session) -> ScoreReport:
@@ -67,7 +145,9 @@ def score(session: Session) -> ScoreReport:
         model=config.CLAUDE_MODEL,
         max_tokens=16000,
         system=prompts.SCORING_SYSTEM.format(
-            topic=session.topic, source_block=prompts.source_block(session.source_material)
+            persona_label=prompts.PERSONA_LABELS.get(session.persona, "confused learner"),
+            topic=session.topic,
+            source_block=prompts.source_block(session.source_material),
         ),
         messages=[{"role": "user", "content": f"<transcript>\n{transcript}\n</transcript>"}],
         output_format=ScoreReport,
@@ -78,6 +158,18 @@ def score(session: Session) -> ScoreReport:
     for field in ("overall", "accuracy", "completeness", "handling_questions"):
         setattr(report, field, max(0, min(100, getattr(report, field))))
     return report
+
+
+def key_points(text: str, max_points: int = 4) -> list[str]:
+    """Pull short, meaningful lines out of notes, for use as lesson points."""
+    points = []
+    for line in _SENTENCE_SPLIT.split(text):
+        line = _LEADING_MARKERS.sub("", line).strip()
+        if 20 <= len(line) <= 180:
+            points.append(line)
+        if len(points) == max_points:
+            break
+    return points
 
 
 # Mock mode: lets the frontend and VoiceOS wiring be built and demoed without an API key.
@@ -91,11 +183,55 @@ _MOCK_QUESTIONS = [
     "What would happen if that step didn't happen at all?",
 ]
 
+_MOCK_PROFESSOR_QUESTIONS = [
+    "Hmm. Let's start with definitions: what exactly do you mean by {topic}?",
+    "That's a claim. What's the mechanism behind it?",
+    "You're being a little hand-wavy. Which part does the actual work?",
+    "Fine. Now give me a case where that breaks down.",
+    "How confident are you in that, and why?",
+    "Summarise the argument in one sentence. I'm not convinced yet.",
+]
+
+_MOCK_HINTS = {
+    1: [
+        "Hmm, I'm not really following. What's the first thing that has to happen for {topic}?",
+        "Wait, you lost me. Could you say that again, but simpler?",
+    ],
+    2: [
+        "I think there's a step you skipped. What are the main pieces of {topic}, in order?",
+    ],
+    3: [
+        "Okay, let me try: {topic} works because the main parts each do one job, in order. "
+        "Did I get that right?",
+    ],
+}
+
+_GENERIC_POINTS = [
+    "What {topic} is, in one plain sentence.",
+    "The main parts or steps, in order.",
+    "Why it matters, with one real-world example.",
+    "The most common mistake people make about it.",
+]
+
 
 def _mock_student(session: Session) -> str:
+    questions = _MOCK_PROFESSOR_QUESTIONS if session.persona == "professor" else _MOCK_QUESTIONS
     teacher_turns = sum(1 for t in session.turns if t.role == "teacher")
-    line = _MOCK_QUESTIONS[min(teacher_turns, len(_MOCK_QUESTIONS) - 1)]
+    line = questions[min(teacher_turns, len(questions) - 1)]
     return line.format(topic=session.topic)
+
+
+def _mock_hint(session: Session, level: int) -> str:
+    options = _MOCK_HINTS[level]
+    line = options[len(session.turns) % len(options)]
+    return line.format(topic=session.topic)
+
+
+def _heuristic_lesson(session: Session) -> Lesson:
+    points = key_points(session.source_material or "")
+    if not points:
+        points = [p.format(topic=session.topic) for p in _GENERIC_POINTS]
+    return Lesson(title=f"Quick lesson: {session.topic}", points=points)
 
 
 def _mock_score(session: Session) -> ScoreReport:

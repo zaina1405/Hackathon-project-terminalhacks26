@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from app import config, store, tutor
-from app.schemas import Gap, ScoreReport
+from app.schemas import Gap, Lesson, ScoreReport
 
 
 class FakeMessages:
@@ -117,3 +117,72 @@ def test_score_raises_when_no_report_comes_back(real_calls):
 
     with pytest.raises(RuntimeError):
         tutor.score(session)
+
+
+def test_student_prompt_uses_the_professor_persona(real_calls):
+    messages = real_calls(FakeMessages(response=text_response("Define your terms.")))
+    session = store.create("Photosynthesis", None, "voiceos", persona="professor")
+
+    tutor.student_reply(session)
+
+    assert "Professor Sam" in messages.calls[0]["system"]
+
+
+def test_hint_sends_the_level_kind_and_persona(real_calls):
+    messages = real_calls(FakeMessages(response=text_response("What has to happen first?")))
+    session = store.create("Photosynthesis", None, "voiceos", persona="professor")
+
+    assert tutor.hint(session, 1) == "What has to happen first?"
+
+    system = messages.calls[0]["system"]
+    assert "Professor Sam" in system
+    assert "level 1 of 3" in system
+    assert "NUDGE" in system
+    assert messages.calls[0]["max_tokens"] <= 512
+
+
+def test_hint_level_three_asks_for_a_reveal(real_calls):
+    messages = real_calls(FakeMessages(response=text_response("It's chlorophyll.")))
+    session = store.create("Photosynthesis", None, "web")
+
+    tutor.hint(session, 3)
+
+    assert "REVEAL" in messages.calls[0]["system"]
+
+
+def test_lesson_uses_structured_output_over_the_notes(real_calls):
+    parsed = SimpleNamespace(
+        parsed_output=Lesson(title="Quick lesson: Photosynthesis", points=["Light hits chlorophyll."]),
+        stop_reason="end_turn",
+    )
+    messages = real_calls(FakeMessages(parsed=parsed))
+    session = store.create("Photosynthesis", "Chlorophyll absorbs light.", "web")
+
+    lesson = tutor.lesson(session)
+
+    assert lesson.points == ["Light hits chlorophyll."]
+    assert messages.calls[0]["output_format"] is Lesson
+    assert "Chlorophyll absorbs light." in messages.calls[0]["system"]
+
+
+def test_lesson_falls_back_to_the_notes_when_the_call_fails(real_calls):
+    class Exploding(FakeMessages):
+        def parse(self, **kwargs):
+            raise RuntimeError("model unavailable")
+
+    real_calls(Exploding())
+    session = store.create("Photosynthesis", "Chlorophyll in chloroplasts absorbs light energy.", "web")
+
+    lesson = tutor.lesson(session)
+
+    assert any("Chlorophyll" in point for point in lesson.points)
+
+
+def test_lesson_falls_back_to_generic_points_without_notes(real_calls):
+    real_calls(FakeMessages(parsed=SimpleNamespace(parsed_output=None, stop_reason="end_turn")))
+    session = store.create("Photosynthesis", None, "web")
+
+    lesson = tutor.lesson(session)
+
+    assert lesson.title.endswith("Photosynthesis")
+    assert len(lesson.points) == 4

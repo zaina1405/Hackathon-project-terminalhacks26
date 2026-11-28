@@ -29,12 +29,19 @@ def _post(path: str, body: dict | None = None) -> dict:
 
 
 @mcp.tool()
-def start_teaching(topic: str) -> str:
+def start_teaching(topic: str, persona: str = "kid", mode: str = "teach") -> str:
     """Start a teach-back session. Call this when the user says they want to teach,
-    explain, or study a topic. Read the returned line to the user exactly as written."""
+    explain, or study a topic. `persona` is "kid" (curious 10-year-old) or "professor"
+    (skeptical professor) — use "professor" when the user asks to be pushed harder, and
+    "kid" for "explain it like I'm five". `mode` is "teach", or "learn" when the user
+    wants a short lesson first. Read the returned line to the user exactly as written."""
     global _current_session
-    reply = _post("/sessions", {"topic": topic, "channel": "voiceos"})
+    body = {"topic": topic, "channel": "voiceos", "persona": persona, "mode": mode}
+    reply = _post("/sessions", body)
     _current_session = reply["session_id"]
+    lesson = reply.get("lesson")
+    if lesson:
+        return f"{reply['student_message']} Before you start, here's a quick lesson: {lesson['title']}."
     return reply["student_message"]
 
 
@@ -46,6 +53,17 @@ def teach(explanation: str) -> str:
         return "No session is running. Ask the user which topic they want to teach."
     reply = _post(f"/sessions/{_current_session}/turns", {"text": explanation})
     return reply["student_message"]
+
+
+@mcp.tool()
+def get_hint() -> str:
+    """Give the user a hint when they are stuck. Call this when the user says "hint",
+    "I'm stuck", "give me a hint", or "help me out". Each call goes one step further:
+    a nudge, then the missing concept, then the answer. Read the line back exactly."""
+    if _current_session is None:
+        return "No session is running. Ask the user which topic they want to teach."
+    reply = _post(f"/sessions/{_current_session}/hint")
+    return reply["hint"]
 
 
 @mcp.tool()

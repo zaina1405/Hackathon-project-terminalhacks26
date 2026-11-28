@@ -14,12 +14,20 @@ _sessions: dict[str, Session] = {}
 MAX_SESSIONS = 200
 
 
-def create(topic: str, source_material: str | None, channel: str) -> Session:
+def create(
+    topic: str,
+    source_material: str | None,
+    channel: str,
+    persona: str = "kid",
+    mode: str = "teach",
+) -> Session:
     session = Session(
         session_id=uuid.uuid4().hex[:12],
         topic=topic,
         source_material=source_material,
         channel=channel,
+        persona=persona,
+        mode=mode,
         created_at=datetime.now(timezone.utc),
     )
     _sessions[session.session_id] = session

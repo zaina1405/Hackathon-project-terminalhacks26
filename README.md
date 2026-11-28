@@ -10,9 +10,9 @@ You pick a topic and start talking. **Sam**, an AI playing a curious but confuse
 
 ## MVP loop
 
-1. **Pick a topic** (and optionally paste your notes or syllabus).
+1. **Pick a topic** (and optionally paste your notes or upload notes files), and pick who's listening: a **curious 10-year-old** or a **skeptical professor**.
 2. **Teach by voice** through VoiceOS, or type in the web app.
-3. **Sam asks questions.** After a few turns Sam switches to quiz mode and tests you.
+3. **Sam asks questions.** After a few turns Sam switches to quiz mode and tests you. Stuck? Ask for a hint and it escalates: a nudge, then the missing concept, then the answer.
 4. **Finish** and get a report: overall score, accuracy, completeness, handling questions, strengths, and gaps with quotes plus a short fix for each.
 
 ## How it fits together
@@ -83,8 +83,9 @@ To expose the backend to a Lovable preview, use a tunnel (for example `ngrok htt
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| POST | `/sessions` | Start teaching a topic. Returns Sam's opening line. |
+| POST | `/sessions` | Start teaching a topic. JSON or multipart (notes files). Returns Sam's opening line, plus a `lesson` in learn mode. |
 | POST | `/sessions/{id}/turns` | Send what the user said. Returns Sam's next question. |
+| POST | `/sessions/{id}/hint` | Escalating hint: nudge, then the missing concept, then the answer. |
 | POST | `/sessions/{id}/finish` | End and grade. Returns the score report. |
 | GET | `/sessions/{id}` | Full transcript and status. |
 | GET | `/sessions` | Recent sessions, newest first (for the live VoiceOS view). |

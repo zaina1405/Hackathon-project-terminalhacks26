@@ -5,6 +5,18 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+Phase = Literal["learning", "quiz", "finished"]
+Channel = Literal["web", "voiceos"]
+# "kid": a curious 10-year-old. "professor": a skeptical professor who pushes back.
+Persona = Literal["kid", "professor"]
+# "learn": the backend gives a short lesson first. "teach": straight to teaching.
+StartMode = Literal["learn", "teach"]
+
+# Uploaded notes and the notes box are capped so a huge paste cannot blow up a prompt.
+MAX_SOURCE_CHARS = 50_000
+MAX_TOPIC_CHARS = 200
+MAX_TURN_CHARS = 8_000
+
 
 class Turn(BaseModel):
     role: Literal["teacher", "student"]
@@ -12,12 +24,21 @@ class Turn(BaseModel):
     at: datetime
 
 
+class Lesson(BaseModel):
+    """The short brief read before teaching, in `mode="learn"`."""
+
+    title: str
+    points: list[str] = Field(..., description="Three to five one-sentence study points.")
+
+
 class StartSessionRequest(BaseModel):
-    topic: str = Field(..., min_length=1, max_length=200, examples=["Photosynthesis"])
+    topic: str = Field(..., min_length=1, max_length=MAX_TOPIC_CHARS, examples=["Photosynthesis"])
     # Optional: notes or a syllabus snippet the student should be quizzed against.
-    source_material: str | None = Field(default=None, max_length=50_000)
+    source_material: str | None = Field(default=None, max_length=MAX_SOURCE_CHARS)
     # Who is driving the session. "voiceos" when it comes in through the MCP server.
-    channel: Literal["web", "voiceos"] = "web"
+    channel: Channel = "web"
+    persona: Persona = "kid"
+    mode: StartMode = "teach"
 
     @field_validator("topic")
     @classmethod
@@ -30,7 +51,7 @@ class StartSessionRequest(BaseModel):
 
 class TeachRequest(BaseModel):
     text: str = Field(
-        ..., min_length=1, max_length=8_000, description="What the user just said or typed while teaching."
+        ..., min_length=1, max_length=MAX_TURN_CHARS, description="What the user just said or typed while teaching."
     )
 
     @field_validator("text")
@@ -46,7 +67,22 @@ class StudentReply(BaseModel):
     session_id: str
     student_message: str
     turn_count: int
-    phase: Literal["learning", "quiz", "finished"]
+    phase: Phase
+
+
+class StartReply(StudentReply):
+    # Only set in `mode="learn"`. The UI shows it before the first teaching turn.
+    lesson: Lesson | None = None
+
+
+class HintReply(BaseModel):
+    session_id: str
+    # 1 = nudge, 2 = hint, 3 = reveal. Repeats stay at 3.
+    level: int = Field(..., ge=1, le=3)
+    kind: Literal["nudge", "hint", "reveal"]
+    hint: str = Field(..., description="The student's in-character line. Short enough to read aloud.")
+    turn_count: int
+    phase: Phase
 
 
 class Gap(BaseModel):
@@ -69,8 +105,13 @@ class Session(BaseModel):
     session_id: str
     topic: str
     source_material: str | None = None
-    channel: Literal["web", "voiceos"]
-    phase: Literal["learning", "quiz", "finished"] = "learning"
+    channel: Channel
+    persona: Persona = "kid"
+    mode: StartMode = "teach"
+    phase: Phase = "learning"
+    # How many hints have been given since the last teaching turn: 0 to 3.
+    hint_level: int = 0
+    lesson: Lesson | None = None
     turns: list[Turn] = []
     score: ScoreReport | None = None
     created_at: datetime

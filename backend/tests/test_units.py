@@ -65,6 +65,24 @@ def test_history_maps_teacher_to_user_and_sam_to_assistant():
     assert "Photosynthesis" in messages[0]["content"]
 
 
+def test_history_merges_consecutive_turns_with_the_same_role():
+    session = Session(session_id="abc", topic="Photosynthesis", channel="web", created_at=now())
+    session.turns = [
+        Turn(role="student", text="opener", at=now()),
+        Turn(role="student", text="here's a hint", at=now()),
+        Turn(role="teacher", text="okay so", at=now()),
+    ]
+
+    messages = tutor._history(session)
+
+    roles = [m["role"] for m in messages]
+    assert all(a != b for a, b in zip(roles, roles[1:]))
+    # Opener and the first student turn are both "user", so they arrive as one message.
+    assert roles == ["user", "assistant", "user"]
+    assert "opener" in messages[1]["content"]
+    assert "here's a hint" in messages[1]["content"]
+
+
 def test_mock_scoring_always_lands_in_range():
     session = store.create("T", None, "web")
 
@@ -72,3 +90,23 @@ def test_mock_scoring_always_lands_in_range():
 
     for field in ("overall", "accuracy", "completeness", "handling_questions"):
         assert 0 <= getattr(report, field) <= 100
+
+
+# tutor.key_points: what a lesson falls back to when there is no model available.
+
+
+def test_key_points_keeps_only_short_meaningful_lines():
+    text = (
+        "# Heading\n"
+        "Short.\n"
+        "The light reactions split water and release oxygen.\n"
+        + "x" * 200
+    )
+
+    assert tutor.key_points(text) == ["The light reactions split water and release oxygen."]
+
+
+def test_key_points_stops_at_the_limit():
+    text = "\n".join(f"Study point number {i} with enough words in it." for i in range(10))
+
+    assert len(tutor.key_points(text, max_points=3)) == 3
