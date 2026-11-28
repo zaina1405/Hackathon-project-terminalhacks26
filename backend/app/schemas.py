@@ -14,7 +14,7 @@ StartMode = Literal["learn", "teach"]
 
 MAX_TOPIC_CHARS = 200
 MAX_TURN_CHARS = 8_000
-# Matches uploads.MAX_CHARS: uploaded files and typed notes are cut to this together.
+# Typed notes and uploaded file text are cut to this together (see uploads.combine).
 MAX_SOURCE_CHARS = 50_000
 
 

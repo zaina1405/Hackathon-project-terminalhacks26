@@ -1,6 +1,7 @@
 """HTTP API for the web app and the VoiceOS MCP server. Run: uvicorn app.main:app --reload"""
 
 import logging
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import openai
@@ -12,7 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile
 
-from . import config, store, tutor, uploads
+from . import config, store, tutor, uploads, voice
 from .schemas import (
     MAX_SOURCE_CHARS,
     HintReply,
@@ -25,7 +26,14 @@ from .schemas import (
     Turn,
 )
 
-app = FastAPI(title="Teach-back tutor API")
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    # The VoiceOS tools at /mcp need their session manager running for the app's lifetime.
+    async with voice.running():
+        yield
+
+
+app = FastAPI(title="Teach-back tutor API", lifespan=_lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=config.CORS_ORIGINS,
@@ -134,7 +142,7 @@ async def _start_body(request: Request) -> StartSessionRequest:
         if content_type.startswith(("multipart/form-data", "application/x-www-form-urlencoded")):
             form = await request.form()
             files = [f for f in form.getlist("files") if isinstance(f, UploadFile)]
-            file_text, _skipped = await uploads.read_files(files)
+            file_text = await uploads.read_files(files)
             notes = form.get("source_material")
             data = {
                 "topic": form.get("topic") or "",
@@ -225,8 +233,12 @@ def finish(session_id: str) -> ScoreReport:
     session = _get_or_404(session_id)
     if session.score is not None:
         return session.score
-    if not any(turn.role == "teacher" for turn in session.turns):
+    if _teacher_turns(session) == 0:
         raise HTTPException(400, "Teach at least one turn before finishing")
     session.score = tutor.score(session)
     session.phase = "finished"
     return session.score
+
+
+# VoiceOS remote integration: the MCP tools in voice.py, served at /mcp on this same app.
+app.router.routes.extend(voice.routes)

@@ -29,6 +29,19 @@ Open your project in Lovable and send this message in the chat, with your real a
 
 Then open the preview, start a session, and check that the "Demo mode: sample replies" note is gone.
 
+## 4. Connect VoiceOS (5 min)
+
+The backend also serves the VoiceOS plug-in, at your backend address plus `/mcp`, for example `https://quackback-backend.onrender.com/mcp`.
+
+1. Install VoiceOS from https://www.voiceos.com and sign in.
+2. Open **Settings → Integrations → Custom Integrations → Add**.
+3. Name it **Quackback**. If it asks for a **URL** (a remote integration), paste your `/mcp` address. That's it.
+4. If it only asks for a **command** instead, use the local version: download the repo (green **Code** button, **Download ZIP**), run `pip3 install "mcp<2" httpx` once in Terminal, and use this command with your real paths:
+   `env TUTOR_API_URL=https://quackback-backend.onrender.com python3 /PATH/TO/backend/voiceos_mcp.py`
+5. Say to VoiceOS: *"Teach Sam photosynthesis."* Sam should answer out loud, and the session shows up on the website's Live VoiceOS page.
+
+Voice commands that work: "Teach Sam <topic>", "Teach Sam <topic>, push me hard" (professor), "Give me a hint", "I'm done, score me".
+
 ## Good to know
 
 - **The free plan sleeps.** After 15 minutes with no visitors, the backend naps, and the next request takes about a minute to wake it. Before a demo, open the `/health` address once to wake it up.
@@ -36,4 +49,3 @@ Then open the preview, start a session, and check that the "Demo mode: sample re
 - **Changing the key later:** in Render, open the service, go to **Environment**, edit `OPENAI_API_KEY`, and save. It restarts by itself.
 - **Changing the model:** the backend uses `gpt-6-luna`. To use another OpenAI model, edit `AI_MODEL` the same way.
 - **Updates deploy themselves.** Every merge to `main` on GitHub redeploys the backend.
-- **VoiceOS** runs on a Mac and talks to the backend through `backend/voiceos_mcp.py`. It points at a local backend by default, and that gets set up when you test VoiceOS.
