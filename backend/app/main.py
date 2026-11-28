@@ -122,8 +122,7 @@ MAX_RECENT = store.MAX_SESSIONS
 def _get_or_404(session_id: str) -> Session:
     # "current" means the newest session, so a voice assistant never has to say an id.
     if session_id in CURRENT_IDS:
-        newest = store.recent(1)
-        session = newest[0] if newest else None
+        session = store.active()
     else:
         session = store.get(session_id)
     if session is None:
@@ -254,6 +253,23 @@ def finish(session_id: str) -> ScoreReport:
     session.score = tutor.score(session)
     session.phase = "finished"
     return session.score
+
+
+@app.delete("/sessions/{session_id}")
+def delete_session(session_id: str) -> dict:
+    """Delete a session from history."""
+    session = _get_or_404(session_id)
+    store.delete(session.session_id)
+    return {"ok": True, "session_id": session.session_id}
+
+
+@app.post("/sessions/{session_id}/activate", response_model=Session)
+def activate_session(session_id: str) -> Session:
+    """"Continue in VoiceOS": voice commands (session id "current") now act on this session."""
+    session = store.activate(_get_or_404(session_id).session_id)
+    if session is None:
+        raise HTTPException(404, "Session not found")
+    return session
 
 
 @app.post("/sessions/{session_id}/persona", response_model=Session)

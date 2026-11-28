@@ -40,3 +40,11 @@ def test_tools_without_a_session_say_so():
 def test_mcp_endpoint_is_mounted(client):
     paths = {getattr(r, "path", None) for r in client.app.routes}
     assert "/mcp" in paths
+
+
+def test_continue_session_picks_up_the_website_session(client):
+    sid = client.post("/sessions", json={"topic": "Mitosis"}).json()["session_id"]
+    ctx = SimpleNamespace(session=object())
+    assert "Mitosis" in run(voice.continue_session(ctx))
+    run(voice.teach("Cells split in two.", ctx))
+    assert client.get(f"/sessions/{sid}").json()["turns"][-2]["text"] == "Cells split in two."

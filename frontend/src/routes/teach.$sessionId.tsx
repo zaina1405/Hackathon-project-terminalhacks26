@@ -2,7 +2,7 @@ import { useNameCopy } from "@/lib/companion-name";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, Square, Send, Flag, Volume2, VolumeX, PanelRightClose, PanelRightOpen, PencilLine, RotateCw, Network, SlidersHorizontal, Bell, BellOff } from "lucide-react";
+import { Mic, Square, Send, Flag, Volume2, VolumeX, PanelRightClose, PanelRightOpen, PencilLine, RotateCw, Network, Radio, SlidersHorizontal, Bell, BellOff } from "lucide-react";
 // Whiteboard hidden for now: nothing reads the drawing yet. Uncomment to bring it back.
 // import { Whiteboard } from "@/components/app/Whiteboard";
 import { newRoom } from "@/lib/board-share";
@@ -15,7 +15,7 @@ import { companionUtterance } from "@/lib/speech";
 import { CompanionVoiceSettings } from "@/components/app/CompanionVoiceSettings";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { finish, getHint, getSession, teach, usingMock, type Phase, type Turn } from "@/lib/api";
+import { activateSession, finish, getHint, getSession, teach, usingMock, type Phase, type Turn } from "@/lib/api";
 import { SamBrain } from "@/components/app/SamBrain";
 import { UnderstandingView } from "@/components/study/UnderstandingView";
 import { demoTeachingQuiz, factUsage } from "@/lib/session-learning";
@@ -163,6 +163,11 @@ function Teach() {
     mutationFn: () => getHint(sessionId),
     onSuccess: (r) => { setPhase(r.phase); setTurns((x) => [...x, { role: "student", text: r.hint, at: nowIso() }]); speak(r.hint); },
   });
+  // Hand this session (and its notes) to VoiceOS, then watch it on the Live page.
+  const toVoice = useMutation({
+    mutationFn: () => activateSession(sessionId),
+    onSuccess: () => { window.speechSynthesis?.cancel(); navigate({ to: "/live" }); },
+  });
   const done = useMutation({
     mutationFn: async () => {
       await listSessions();
@@ -305,6 +310,7 @@ function Teach() {
           </Button>
           <Button variant="ghost" size="icon" aria-label="Customize companion voice" title="Customize voice" onClick={() => { window.speechSynthesis?.cancel(); setSpeaking(false); setVoiceSettingsOpen(true); }}><SlidersHorizontal /></Button>
           <Button variant={insights ? "secondary" : "ghost"} size="icon" title={nameCopy("What Sam understood")} aria-label={nameCopy("What Sam understood")} aria-pressed={Boolean(insights)} onClick={() => setInsights((v) => v ? null : "diagram")}><Network /></Button>
+          <Button variant="outline" size="sm" disabled={toVoice.isPending || done.isPending} onClick={() => toVoice.mutate()} title="Keep teaching this session by voice. Then say “continue my session” in VoiceOS."><Radio /> Continue in VoiceOS</Button>
           {/* Whiteboard hidden for now.
           <Button onClick={() => setBoard((b) => !b)} variant={board ? "secondary" : "ghost"} size="sm" aria-pressed={board} aria-label="Whiteboard" title={board ? "Hide whiteboard" : "Show whiteboard"}>
             <PencilLine /> Whiteboard
@@ -352,6 +358,7 @@ function Teach() {
           <p role="status" className="text-sm text-muted-foreground">{status}</p>
           {micError && <p className="mt-2 text-sm text-destructive">{micError}</p>}
           {send.error && <p className="mt-2 text-sm text-destructive">{nameCopy("Sam")} didn't hear that: {send.error.message}</p>}
+          {toVoice.error && <p className="mt-2 text-sm text-destructive">Couldn't hand off to VoiceOS: {toVoice.error.message}</p>}
           {askHint.error && <p className="mt-2 text-sm text-destructive">Couldn't get a hint: {askHint.error.message}</p>}
           {done.error && <p className="mt-2 text-sm text-destructive">Couldn't grade yet: {done.error.message}</p>}
         </section>

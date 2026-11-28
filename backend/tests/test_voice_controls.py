@@ -30,3 +30,22 @@ def test_latest_score_and_quiz_gaps(client):
     assert r.status_code == 200
     new = client.get(f"/sessions/{r.json()['session_id']}").json()
     assert new["phase"] == "quiz" and new["source_material"].startswith("Review focus:")
+
+
+def test_delete_session(client):
+    sid = _taught(client)
+    assert client.delete(f"/sessions/{sid}").status_code == 200
+    assert client.get(f"/sessions/{sid}").status_code == 404
+    assert client.delete(f"/sessions/{sid}").status_code == 404
+
+
+def test_activate_makes_it_current(client):
+    old = _taught(client)
+    _taught(client)  # newer session
+    assert client.post(f"/sessions/{old}/activate").json()["voice_active"] is True
+    assert client.get("/sessions/current").json()["session_id"] == old
+    client.post("/sessions/current/turns", json={"text": "Chlorophyll is green."})
+    assert client.get(f"/sessions/{old}").json()["turns"][-2]["text"] == "Chlorophyll is green."
+    # Starting a new session makes the new one current again.
+    new = client.post("/sessions", json={"topic": "Cells"}).json()["session_id"]
+    assert client.get("/sessions/current").json()["session_id"] == new
