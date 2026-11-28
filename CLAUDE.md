@@ -2,7 +2,7 @@
 
 We're a 5-person team at **TerminalHacks26**. The theme is building a web app that uses **VoiceOS**. Many of the sponsors are in education and AI tutoring.
 
-## The product: Study Buddy, a teach-to-learn voice app
+## The product: Quackback, a teach-to-learn voice app
 
 The user learns by explaining a topic out loud to an AI that plays a *deliberately confused student*. That's the Feynman technique. The AI is NOT an answer machine. It asks why/how questions, pokes at weak spots, and then quizzes the user. At the end it gives a **preparedness score** with a rubric (accuracy, completeness, handling questions) and quotes the user's own words for each gap.
 
@@ -13,15 +13,15 @@ Pitch: *"Learning by teaching works, but you need someone to teach. We built the
 - A voice assistant that runs as a desktop app (Mac/Windows), not a browser SDK.
 - Projects must be controlled **primarily by voice**.
 - It integrates through **MCP**: our custom MCP server exposes tools, and VoiceOS triggers them by voice.
-- The web app is the visual dashboard. As a fallback, the browser's built-in speech recognition works for judges who don't have VoiceOS.
+- The web app is the visual dashboard: it shows a voice session live by polling `GET /sessions`.
 
 ## Repo
 
 - `backend/`: Python API (sessions, teaching turns, scoring). The persona is "Sam", who switches to quiz mode after 4 turns. Tests live in `backend/tests/`.
-- `backend/voiceos_mcp.py`: VoiceOS MCP integration that calls the same backend.
+- `backend/app/voice.py`: the VoiceOS MCP tools, served at `/mcp` on the backend. `backend/voiceos_mcp.py` runs the same tools locally over stdio.
 - **Mock mode** when there's no API key, so you can build without one.
 - `docs/API.md` is the API contract. **The frontend must follow it; don't change it without telling the team.**
-- Frontend: built in Lovable / OpenDesign (it may live in a separate Lovable repo).
+- `frontend/`: the Lovable web app. Backend calls live in `frontend/src/lib/api.ts`.
 
 ## Scope
 
@@ -31,7 +31,7 @@ Pitch: *"Learning by teaching works, but you need someone to teach. We built the
 3. Hint escalation (nudge, then hint, then reveal; saying "hint" goes up one step)
 4. End-of-session summary + preparedness score with quoted gaps
 
-**STRETCH (only after must-haves work end to end):** live concept map (green/yellow/red), uploading notes for grounding, flashcards + spaced repetition, more personas, MCP tools like start_session / get_hint / get_gaps / schedule_review.
+**STRETCH (only after must-haves work end to end):** live concept map (green/yellow/red), flashcards + spaced repetition, more personas, more MCP tools like get_gaps / schedule_review.
 
 **Voice commands to support:** "Teach mode, topic: X" · "Explain it like I'm five" · "Go deeper" · "Give me a hint" · "Quiz me on what I missed" · "End session"
 

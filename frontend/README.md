@@ -1,6 +1,6 @@
-# Frontend Design Studio
+# Quackback web app
 
-Hey you will be helping me design a ui/frontend for an app I can send you the repo and I need help only with the front end
+The website for Quackback. It talks to the backend through `src/lib/api.ts` (set `VITE_API_URL` to the backend address; without it the app uses a built-in mock).
 
 This project was built with [Lovable](https://lovable.dev).
 

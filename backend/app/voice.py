@@ -61,6 +61,13 @@ def _key(ctx: Context) -> int:
     return id(ctx.session)
 
 
+def _current(ctx: Context) -> str | None:
+    return _sessions.get(_key(ctx))
+
+
+NO_SESSION = "No session is running. Ask the user which topic they want to teach."
+
+
 def _client() -> httpx.AsyncClient:
     if API_URL:
         return httpx.AsyncClient(base_url=API_URL, timeout=120)
@@ -99,9 +106,9 @@ async def start_teaching(topic: str, ctx: Context, persona: str = "kid", mode: s
 async def teach(explanation: str, ctx: Context) -> str:
     """Pass along what the user just said while teaching, word for word, and do not
     summarize it. Read the returned question from the student to the user exactly as written."""
-    current = _sessions.get(_key(ctx))
+    current = _current(ctx)
     if current is None:
-        return "No session is running. Ask the user which topic they want to teach."
+        return NO_SESSION
     reply = await _post(f"/sessions/{current}/turns", {"text": explanation})
     return reply["student_message"]
 
@@ -111,9 +118,9 @@ async def get_hint(ctx: Context) -> str:
     """Give the user a hint when they are stuck. Call this when the user says "hint",
     "I'm stuck", "give me a hint", or "help me out". Each call goes one step further:
     a nudge, then the missing concept, then the answer. Read the line back exactly."""
-    current = _sessions.get(_key(ctx))
+    current = _current(ctx)
     if current is None:
-        return "No session is running. Ask the user which topic they want to teach."
+        return NO_SESSION
     reply = await _post(f"/sessions/{current}/hint")
     return reply["hint"]
 
@@ -122,9 +129,9 @@ async def get_hint(ctx: Context) -> str:
 async def finish_and_score(ctx: Context) -> str:
     """End the session and get the preparedness score. Call this when the user says
     they're done teaching or asks how they did."""
-    current = _sessions.get(_key(ctx))
+    current = _current(ctx)
     if current is None:
-        return "No session is running."
+        return NO_SESSION
     report = await _post(f"/sessions/{current}/finish")
     _sessions.pop(_key(ctx), None)
     gaps = "; ".join(g["issue"] for g in report["gaps"][:3])

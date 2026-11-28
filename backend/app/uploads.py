@@ -7,10 +7,9 @@ import io
 
 from starlette.datastructures import UploadFile
 
-TEXT_EXTENSIONS = (".txt", ".md", ".markdown", ".csv", ".json", ".html", ".htm", ".tex", ".rtf")
+from .schemas import MAX_SOURCE_CHARS
 
-# Matches the source_material limit in schemas.StartSessionRequest.
-MAX_CHARS = 50_000
+TEXT_EXTENSIONS = (".txt", ".md", ".markdown", ".csv", ".json", ".html", ".htm", ".tex", ".rtf")
 
 
 def _pdf_text(data: bytes) -> str:
@@ -23,10 +22,9 @@ def _pdf_text(data: bytes) -> str:
         return ""
 
 
-async def read_files(files: list[UploadFile]) -> tuple[str, list[str]]:
-    """Return (combined text, names of files that were skipped)."""
+async def read_files(files: list[UploadFile]) -> str:
+    """Return the text of every readable file, each under a header with its name."""
     parts: list[str] = []
-    skipped: list[str] = []
     for f in files:
         name = (f.filename or "").lower()
         data = await f.read()
@@ -38,12 +36,10 @@ async def read_files(files: list[UploadFile]) -> tuple[str, list[str]]:
             text = ""
         if text.strip():
             parts.append(f"--- {f.filename} ---\n{text.strip()}")
-        else:
-            skipped.append(f.filename or "file")
-    return "\n\n".join(parts), skipped
+    return "\n\n".join(parts)
 
 
 def combine(notes: str | None, file_text: str) -> str | None:
     """Join typed notes and file text, cut to the size limit."""
     combined = "\n\n".join(p for p in [(notes or "").strip(), file_text.strip()] if p)
-    return combined[:MAX_CHARS] or None
+    return combined[:MAX_SOURCE_CHARS] or None

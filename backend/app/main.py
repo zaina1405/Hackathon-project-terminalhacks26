@@ -142,7 +142,7 @@ async def _start_body(request: Request) -> StartSessionRequest:
         if content_type.startswith(("multipart/form-data", "application/x-www-form-urlencoded")):
             form = await request.form()
             files = [f for f in form.getlist("files") if isinstance(f, UploadFile)]
-            file_text, _skipped = await uploads.read_files(files)
+            file_text = await uploads.read_files(files)
             notes = form.get("source_material")
             data = {
                 "topic": form.get("topic") or "",
@@ -233,7 +233,7 @@ def finish(session_id: str) -> ScoreReport:
     session = _get_or_404(session_id)
     if session.score is not None:
         return session.score
-    if not any(turn.role == "teacher" for turn in session.turns):
+    if _teacher_turns(session) == 0:
         raise HTTPException(400, "Teach at least one turn before finishing")
     session.score = tutor.score(session)
     session.phase = "finished"

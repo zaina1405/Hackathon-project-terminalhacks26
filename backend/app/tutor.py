@@ -5,7 +5,7 @@ import re
 import openai
 
 from . import config, prompts
-from .schemas import Lesson, ScoreReport, Session
+from .schemas import Gap, Lesson, ScoreReport, Session
 
 # Hint escalation, in order: a question, then the missing concept, then the answer.
 HINT_KINDS = {1: "nudge", 2: "hint", 3: "reveal"}
@@ -235,8 +235,6 @@ def _mock_lesson(session: Session) -> Lesson:
 
 
 def _mock_score(session: Session) -> ScoreReport:
-    from .schemas import Gap
-
     teacher_turns = [t.text for t in session.turns if t.role == "teacher"]
     base = min(90, 30 + 10 * len(teacher_turns))
     return ScoreReport(

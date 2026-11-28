@@ -23,7 +23,7 @@ You pick a topic and start talking. **Sam**, an AI playing a curious but confuse
    ▼                                        ▼
  backend/app/voice.py (/mcp) ─ HTTP ──► backend/app (FastAPI) ───► OpenAI API
    start_teaching / teach /                 sessions, Sam's replies,
-   finish_and_score                         scoring
+   get_hint / finish_and_score              hints, scoring
 ```
 
 Both the voice path and the web path hit the same API, so a session started by voice shows up live in the web app (it polls `GET /sessions`).
@@ -36,24 +36,28 @@ From VoiceOS's public docs, VoiceOS is a **desktop app** (Mac, and Windows per t
 - Docs: https://docs.voiceos.com/
 - To connect: the backend serves the VoiceOS tools at `/mcp` (a remote integration), so in VoiceOS add a custom integration with `https://<your-backend>/mcp`. Running `backend/voiceos_mcp.py` locally over stdio also works. Steps: [docs/DEPLOY.md](docs/DEPLOY.md#4-connect-voiceos-5-min)
 
-**Ask the organizers or VoiceOS sponsors early** whether they have a web SDK or expect a different integration, because that would change the frontend plan. As a fallback for judges without VoiceOS, the web app can use the browser's built-in speech recognition and send the text to the same `/turns` endpoint.
-
 ## Repo layout
 
 ```
 backend/
   app/
     main.py       HTTP API (FastAPI)
-    tutor.py      OpenAI calls: Sam's replies, the lesson and the scoring
-    prompts.py    Sam's persona and the grading rubric (tune these!)
+    voice.py      VoiceOS tools (MCP), served at /mcp
+    tutor.py      OpenAI calls: Sam's replies, hints, the lesson and the scoring
+    prompts.py    Sam's personas and the grading rubric (tune these!)
     schemas.py    request and response models
+    uploads.py    turns uploaded notes files (text, PDF) into source material
     store.py      in-memory sessions (swap for Supabase later)
     config.py     env settings
+  tests/          pytest suite (mock mode, no key needed)
   voiceos_mcp.py  VoiceOS tools over stdio (local option; the hosted ones are at /mcp)
   requirements.txt
 frontend/         Lovable web app (TanStack Start + Vite). Backend calls live in src/lib/api.ts
-CLAUDE.md         team context that Claude Code reads automatically
+brand/            Quackback logo files
 docs/API.md       API contract for the frontend
+docs/DEPLOY.md    putting it online, step by step
+render.yaml       one-click Render deploy for the backend
+CLAUDE.md         team context that Claude Code reads automatically
 .env.example      copy to backend/.env
 ```
 
@@ -78,7 +82,7 @@ With no API key set, the backend runs in **mock mode** (`MOCK_LLM`) and returns 
 ```bash
 cd backend
 pip install -r requirements-dev.txt
-python -m pytest        # 62 tests, no API key or network needed
+python -m pytest        # no API key or network needed
 ```
 
 To expose the backend to a Lovable preview, use a tunnel (for example `ngrok http 8000`) or deploy it (Render, Railway, Fly), then set `CORS_ORIGINS`.
@@ -109,4 +113,4 @@ Full shapes and examples: [docs/API.md](docs/API.md).
 
 ## Ideas after the MVP
 
-Upload notes or slides as the source material, pick Sam's level (5-year-old, classmate, skeptical professor), progress over time per topic, and a "re-teach your gaps" round.
+Reading slides and images as source material, more personas, progress over time per topic, and a "re-teach your gaps" round.
