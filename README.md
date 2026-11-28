@@ -51,7 +51,7 @@ backend/
     config.py     env settings
   voiceos_mcp.py  VoiceOS integration (MCP server)
   requirements.txt
-frontend/         Lovable / OpenDesign output goes here (see frontend/README.md)
+CLAUDE.md         team context that Claude Code reads automatically
 docs/API.md       API contract for the frontend
 .env.example      copy to backend/.env
 ```
