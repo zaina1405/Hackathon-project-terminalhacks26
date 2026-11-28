@@ -60,3 +60,12 @@ def source_block(source_material: str | None) -> str:
     if not source_material:
         return ""
     return f"\nReference material the user is studying from:\n<material>\n{source_material}\n</material>\n"
+
+
+LESSON_SYSTEM = """\
+Write a quick lesson the user will read before teaching the topic back to a \
+confused student. Topic: {topic}
+{source_block}
+Give a short title and 3 to 5 key points. Each point is one or two plain \
+sentences a student could say out loud. If reference material is given, base \
+the points on it. Cover what someone would most likely be tested on."""

@@ -18,6 +18,8 @@ class StartSessionRequest(BaseModel):
     source_material: str | None = Field(default=None, max_length=50_000)
     # Who is driving the session. "voiceos" when it comes in through the MCP server.
     channel: Literal["web", "voiceos"] = "web"
+    # "learn" returns a short lesson first, then the user teaches it back. "teach" starts right away.
+    mode: Literal["learn", "teach"] = "teach"
 
     @field_validator("topic")
     @classmethod
@@ -47,6 +49,16 @@ class StudentReply(BaseModel):
     student_message: str
     turn_count: int
     phase: Literal["learning", "quiz", "finished"]
+
+
+class Lesson(BaseModel):
+    title: str = Field(..., description="Short title, like 'Quick lesson: Photosynthesis'.")
+    points: list[str] = Field(..., description="3 to 5 short, plain sentences covering the key ideas.")
+
+
+class StartReply(StudentReply):
+    # Only set when the session was started with mode="learn".
+    lesson: Lesson | None = None
 
 
 class Gap(BaseModel):

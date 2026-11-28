@@ -21,7 +21,7 @@ You pick a topic and start talking. **Sam**, an AI playing a curious but confuse
  VoiceOS (desktop voice layer)          Web app (Lovable / OpenDesign)
    │ speech → MCP tool calls                │ fetch()
    ▼                                        ▼
- backend/voiceos_mcp.py ──── HTTP ────► backend/app (FastAPI) ───► Claude API
+ backend/voiceos_mcp.py ──── HTTP ────► backend/app (FastAPI) ───► OpenAI API
    start_teaching / teach /                 sessions, Sam's replies,
    finish_and_score                         scoring
 ```
@@ -44,7 +44,7 @@ From VoiceOS's public docs, VoiceOS is a **desktop app** (Mac, and Windows per t
 backend/
   app/
     main.py       HTTP API (FastAPI)
-    tutor.py      Claude calls: Sam's replies and the scoring
+    tutor.py      OpenAI calls: Sam's replies, the lesson and the scoring
     prompts.py    Sam's persona and the grading rubric (tune these!)
     schemas.py    request and response models
     store.py      in-memory sessions (swap for Supabase later)
@@ -57,13 +57,17 @@ docs/API.md       API contract for the frontend
 .env.example      copy to backend/.env
 ```
 
+## Put it online (no coding)
+
+Follow [docs/DEPLOY.md](docs/DEPLOY.md): an OpenAI key, one click on Render, and one message to Lovable.
+
 ## Run the backend
 
 ```bash
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp ../.env.example .env        # add your ANTHROPIC_API_KEY
+cp ../.env.example .env        # add your OPENAI_API_KEY
 uvicorn app.main:app --reload  # http://localhost:8000/docs for an interactive API page
 ```
 
