@@ -24,6 +24,9 @@ _current_session: str | None = None
 
 def _post(path: str, body: dict | None = None) -> dict:
     response = httpx.post(f"{API_URL}{path}", json=body or {}, timeout=120)
+    if response.status_code == 502:
+        # The AI call failed; pass on the backend's one-line reason so VoiceOS can say it.
+        raise RuntimeError(response.json().get("detail", "The AI call failed. Try again."))
     response.raise_for_status()
     return response.json()
 

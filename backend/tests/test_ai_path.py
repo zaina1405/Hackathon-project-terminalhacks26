@@ -126,7 +126,7 @@ def test_score_raises_when_no_report_comes_back(real_calls):
     real_calls(FakeCompletions(parsed=parsed_response(None)))
     session = store.create("T", None, "web")
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(tutor.AIUnavailable):
         tutor.score(session)
 
 

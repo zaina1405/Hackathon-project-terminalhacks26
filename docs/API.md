@@ -145,6 +145,7 @@ Response (`ScoreReport`). Calling it again returns the same report. Returns `400
 | `404` | Unknown `session_id`. |
 | `409` | `turns` or `hint` called on a finished session. |
 | `422` | Bad input: blank/oversized `topic` or `text`, unknown `channel`, `persona`, or `mode`. |
+| `502` | The AI call failed (bad key, unknown model, rate limit, network) or returned no score. `detail` says what to fix. The session is left as it was, so the same request can be retried. |
 
 Limits: `topic` up to 200 characters, `text` up to 8,000, `source_material` (and the combined text of uploaded files) up to 50,000. Values are trimmed, so a whitespace-only topic or turn is a `422`.
 

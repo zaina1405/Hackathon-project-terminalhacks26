@@ -41,6 +41,10 @@ def get(session_id: str) -> Session | None:
     return _sessions.get(session_id)
 
 
+def delete(session_id: str) -> None:
+    _sessions.pop(session_id, None)
+
+
 def recent(limit: int = 20) -> list[Session]:
     return sorted(_sessions.values(), key=lambda s: s.created_at, reverse=True)[: max(0, limit)]
 
