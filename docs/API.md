@@ -1,27 +1,35 @@
 # API contract
 
-Base URL: `http://localhost:8000` locally. All bodies are JSON. Interactive docs at `/docs` while the server runs.
+Base URL: `http://localhost:8000` locally. Bodies are JSON, except that starting a session can also be a form with files. Interactive docs at `/docs` while the server runs.
 
 ## Start a session
 
-`POST /sessions`
+`POST /sessions` accepts either JSON or a multipart form.
+
+JSON (VoiceOS, scripts):
 
 ```json
-{ "topic": "Photosynthesis", "source_material": "optional notes...", "channel": "web" }
+{ "topic": "Photosynthesis", "source_material": "optional notes...", "channel": "web", "mode": "teach" }
 ```
 
-`channel` is `"web"` or `"voiceos"` (the MCP server sends `"voiceos"`).
+Multipart form (the web app): fields `topic`, `mode`, `channel`, `source_material`, plus any number of `files`. Text files (`.txt`, `.md`, `.csv`, `.json`, `.html`, `.tex`, `.rtf`) and PDFs are read and added to the source material. Other files, such as images and slides, are skipped for now. Typed notes and file text together are cut to 50,000 characters.
 
-Response (`StudentReply`):
+- `channel` is `"web"` or `"voiceos"` (the MCP server sends `"voiceos"`).
+- `mode` is `"teach"` (default, Sam starts asking right away) or `"learn"` (the reply also includes a short lesson to read first).
+
+Response (`StartReply`):
 
 ```json
 {
   "session_id": "21e163e00e01",
   "student_message": "Oh cool, I've never really gotten photosynthesis. Where should we start?",
   "turn_count": 0,
-  "phase": "learning"
+  "phase": "learning",
+  "lesson": { "title": "Quick lesson: Photosynthesis", "points": ["...", "..."] }
 }
 ```
+
+`lesson` is `null` in teach mode. The other endpoints return `StudentReply`, which is the same without `lesson`.
 
 ## Teach (one turn)
 
@@ -97,6 +105,7 @@ Response (`ScoreReport`). Calling it again returns the same report. Returns `400
 | `400` | `finish` called before any teaching turn. |
 | `404` | Unknown `session_id`. |
 | `409` | `turns` called on a finished session. |
-| `422` | Bad body: blank/oversized `topic` or `text`, unknown `channel`. |
+| `400` | `POST /sessions` body is neither valid JSON nor a form. |
+| `422` | Bad body: blank/oversized `topic` or `text`, unknown `channel` or `mode`. |
 
 Limits: `topic` up to 200 characters, `text` up to 8,000, `source_material` up to 50,000. Values are trimmed, so a whitespace-only topic or turn is a `422`.

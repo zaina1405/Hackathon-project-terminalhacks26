@@ -2,13 +2,18 @@
 
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import ValidationError
+from starlette.datastructures import UploadFile
 
-from . import config, store, tutor
+from . import config, store, tutor, uploads
 from .schemas import (
     ScoreReport,
     Session,
+    StartReply,
     StartSessionRequest,
     StudentReply,
     TeachRequest,
@@ -51,11 +56,38 @@ def health() -> dict:
     return {"ok": True, "mock_llm": config.MOCK_LLM, "model": config.CLAUDE_MODEL}
 
 
-@app.post("/sessions", response_model=StudentReply)
-def start_session(body: StartSessionRequest) -> StudentReply:
-    """Start teaching a topic. Returns the student's opening line."""
+async def _start_body(request: Request) -> StartSessionRequest:
+    """Accept JSON (VoiceOS, scripts) or a multipart form with files (the web app)."""
+    content_type = request.headers.get("content-type", "")
+    try:
+        if content_type.startswith(("multipart/form-data", "application/x-www-form-urlencoded")):
+            form = await request.form()
+            files = [f for f in form.getlist("files") if isinstance(f, UploadFile)]
+            file_text, _skipped = await uploads.read_files(files)
+            notes = form.get("source_material")
+            data = {
+                "topic": form.get("topic") or "",
+                "source_material": uploads.combine(notes if isinstance(notes, str) else None, file_text),
+                "channel": form.get("channel") or "web",
+                "mode": form.get("mode") or "teach",
+            }
+        else:
+            data = await request.json()
+        return StartSessionRequest.model_validate(data)
+    except ValidationError as e:
+        raise RequestValidationError(e.errors()) from e
+    except ValueError as e:  # body that isn't valid JSON
+        raise HTTPException(400, "Send JSON or a form") from e
+
+
+@app.post("/sessions", response_model=StartReply)
+async def start_session(request: Request) -> StartReply:
+    """Start teaching a topic. Returns Sam's opening line, plus a short lesson in "learn" mode."""
+    body = await _start_body(request)
     session = store.create(body.topic, body.source_material, body.channel)
-    return _reply(session)
+    lesson = await run_in_threadpool(tutor.lesson, session) if body.mode == "learn" else None
+    reply = await run_in_threadpool(_reply, session)
+    return StartReply(**reply.model_dump(), lesson=lesson)
 
 
 @app.get("/sessions", response_model=list[Session])

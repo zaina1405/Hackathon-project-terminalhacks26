@@ -3,7 +3,7 @@
 import anthropic
 
 from . import config, prompts
-from .schemas import ScoreReport, Session
+from .schemas import Lesson, ScoreReport, Session
 
 _client: anthropic.Anthropic | None = None
 
@@ -80,6 +80,24 @@ def score(session: Session) -> ScoreReport:
     return report
 
 
+def lesson(session: Session) -> Lesson:
+    """Short lesson for "learn" mode, shown before the user teaches it back."""
+    if config.MOCK_LLM:
+        return _mock_lesson(session)
+    response = client().messages.parse(
+        model=config.CLAUDE_MODEL,
+        max_tokens=4000,
+        system=prompts.LESSON_SYSTEM.format(
+            topic=session.topic, source_block=prompts.source_block(session.source_material)
+        ),
+        messages=[{"role": "user", "content": f"Write the lesson on {session.topic}."}],
+        output_format=Lesson,
+    )
+    if response.stop_reason == "refusal" or response.parsed_output is None:
+        return _mock_lesson(session)
+    return response.parsed_output
+
+
 # Mock mode: lets the frontend and VoiceOS wiring be built and demoed without an API key.
 
 _MOCK_QUESTIONS = [
@@ -118,4 +136,22 @@ def _mock_score(session: Session) -> ScoreReport:
         ],
         summary=f"(mock) You taught {session.topic} over {len(teacher_turns)} turns. "
         "Real scoring runs once an API key is set.",
+    )
+
+
+def _mock_lesson(session: Session) -> Lesson:
+    lines = [
+        l.strip(" -*#\t")
+        for l in (session.source_material or "").splitlines()
+        if 20 <= len(l.strip()) <= 180
+    ][:4]
+    return Lesson(
+        title=f"Quick lesson: {session.topic}",
+        points=lines
+        or [
+            f"What {session.topic} is, in one plain sentence.",
+            "The main parts or steps, in order.",
+            "Why it matters, with one real-world example.",
+            "The most common mistake people make about it.",
+        ],
     )

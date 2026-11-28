@@ -57,6 +57,10 @@ docs/API.md       API contract for the frontend
 .env.example      copy to backend/.env
 ```
 
+## Put it online (no coding)
+
+Follow [docs/DEPLOY.md](docs/DEPLOY.md): a Claude key, one click on Render, and one message to Lovable.
+
 ## Run the backend
 
 ```bash

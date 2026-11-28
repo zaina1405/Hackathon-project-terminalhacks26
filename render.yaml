@@ -1,0 +1,22 @@
+# One-click backend hosting on Render. See docs/DEPLOY.md for the steps.
+services:
+  - type: web
+    name: quackback-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      # Render asks for this when you deploy. Leave it empty to run in demo (mock) mode.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: CLAUDE_MODEL
+        value: claude-opus-5-5
+      - key: STUDENT_EFFORT
+        value: low
