@@ -128,7 +128,6 @@ function Dashboard() {
                   </Button>
                   <input ref={fileInput} type="file" multiple hidden accept=".pdf,.ppt,.pptx,.key,.doc,.docx,.txt,.md,.rtf,.csv,.epub,.html,.png,.jpg,.jpeg"
                     onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} />
-                  <Button type="button" variant="ghost" size="icon" disabled={!topicMic.supported || start.isPending} aria-label={topicMic.listening ? "Stop topic microphone" : "Speak your topic"} title={topicMic.supported ? "Speak your topic" : "Microphone unavailable in this browser"} onClick={topicMic.toggle}><Mic /></Button>
                 </div>
                 {drag && <div className="pointer-events-none absolute inset-0 grid place-items-center rounded-lg bg-primary/10 font-semibold text-primary">Drop to add</div>}
               </div>

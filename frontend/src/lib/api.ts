@@ -136,6 +136,28 @@ export async function teach(id: string, text: string): Promise<StudentReply> {
   return mockReply(s, s.phase === "quiz" && !wasQuiz ? withQuizIntro(line) : line);
 }
 
+export interface HintReply { session_id: string; level: number; kind: "nudge" | "hint" | "reveal"; hint: string; turn_count: number; phase: Phase }
+const mockHints = new Map<string, number>();
+/** Escalating hint: nudge, then hint, then reveal. A new teaching turn resets it. */
+export async function getHint(id: string): Promise<HintReply> {
+  if (BASE) return http<HintReply>(`/sessions/${id}/hint`, { method: "POST" });
+  await delay();
+  restoreMock();
+  const s = mockSessions.get(id);
+  if (!s) throw new Error("Session not found");
+  const lastTeach = s.turns.map((t) => t.role).lastIndexOf("teacher");
+  const sinceTeach = s.turns.slice(lastTeach + 1).length;
+  const level = Math.min((sinceTeach > 1 ? mockHints.get(id) ?? 0 : 0) + 1, 3);
+  mockHints.set(id, level);
+  const kind = (["nudge", "hint", "reveal"] as const)[level - 1]!;
+  const text = level === 1 ? `Hmm, think about what ${s.topic} actually needs to work. What comes first?`
+    : level === 2 ? `Here's a hint: start with the main ingredients of ${s.topic}, then say what happens to them.`
+    : `Okay, here's the big idea: ${keyPoints(s.source_material ?? "")[0] ?? `explain what ${s.topic} is, its main steps in order, and why it matters`}. Can you teach that back to me?`;
+  s.turns.push({ role: "student", text, at: now() });
+  saveMock();
+  return { session_id: id, level, kind, hint: text, turn_count: s.turns.filter((t) => t.role === "teacher").length, phase: s.phase };
+}
+
 export async function finish(id: string): Promise<ScoreReport> {
   if (BASE) {
     const report = await http<ScoreReport>(`/sessions/${id}/finish`, { method: "POST" });

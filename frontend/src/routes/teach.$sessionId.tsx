@@ -14,7 +14,7 @@ import { companionUtterance } from "@/lib/speech";
 import { CompanionVoiceSettings } from "@/components/app/CompanionVoiceSettings";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { finish, getSession, teach, usingMock, type Phase, type Turn } from "@/lib/api";
+import { finish, getHint, getSession, teach, usingMock, type Phase, type Turn } from "@/lib/api";
 import { SamBrain } from "@/components/app/SamBrain";
 import { UnderstandingView } from "@/components/study/UnderstandingView";
 import { demoTeachingQuiz, factUsage } from "@/lib/session-learning";
@@ -130,7 +130,7 @@ function Teach() {
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>;
     const ok = Boolean(w["SpeechRecognition"] ?? w["webkitSpeechRecognition"]);
-    setCanListen(ok);
+    setCanListen(false); void ok; // Voice input comes from VoiceOS, not the browser mic.
     return () => { rec.current?.abort(); window.speechSynthesis?.cancel(); if (silence.current) clearTimeout(silence.current); };
   }, []);
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [turns]);
@@ -158,6 +158,10 @@ function Teach() {
       speak(msg);
     },
   });
+  const askHint = useMutation({
+    mutationFn: () => getHint(sessionId),
+    onSuccess: (r) => { setPhase(r.phase); setTurns((x) => [...x, { role: "student", text: r.hint, at: nowIso() }]); speak(r.hint); },
+  });
   const done = useMutation({
     mutationFn: async () => {
       await listSessions();
@@ -181,6 +185,7 @@ function Teach() {
     const cmd = parseVoiceCommand(v, { inSession: true });
     setHeard(cmd.kind === "say" ? "" : v);
     if (cmd.kind === "brain") { setBrainOpen(true); return; }
+    if (cmd.kind === "hint") { askHint.mutate(); return; }
     if (cmd.kind === "ready") { closeLesson(); return; }
     if (cmd.kind === "retry") { teachAgain.mutate(); return; }
     if (cmd.kind === "hands-free-off") { setHandsFree(false); return; }
@@ -342,6 +347,7 @@ function Teach() {
           <p role="status" className="text-sm text-muted-foreground">{status}</p>
           {micError && <p className="mt-2 text-sm text-destructive">{micError}</p>}
           {send.error && <p className="mt-2 text-sm text-destructive">{nameCopy("Sam")} didn't hear that: {send.error.message}</p>}
+          {askHint.error && <p className="mt-2 text-sm text-destructive">Couldn't get a hint: {askHint.error.message}</p>}
           {done.error && <p className="mt-2 text-sm text-destructive">Couldn't grade yet: {done.error.message}</p>}
         </section>
 
@@ -355,6 +361,7 @@ function Teach() {
               <textarea id="typed" value={typed} onChange={(e) => setTyped(e.target.value)} rows={1}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submitText(typed); setTyped(""); } }}
                 placeholder={nameCopy("Explain it to Sam…")} className="min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-sm outline-hidden placeholder:text-muted-foreground" />
+              <Button type="button" variant="ghost" size="sm" disabled={askHint.isPending || send.isPending} onClick={() => askHint.mutate()} title="Get a hint (nudge, then hint, then reveal)">Hint</Button>
               <Button type="submit" size="icon" disabled={!typed.trim() || send.isPending} aria-label="Send" title="Send explanation"><Send className="size-4" /></Button>
             </form>
             <VoiceCommandBar listening={listening} available={canListen} busy={send.isPending || done.isPending} onMic={toggleMic} heard={heard} handsFree={handsFree} onHandsFree={setHandsFree} problem={teachAgain.error ? "Couldn't start a new attempt. Check your connection and try again." : null} />

@@ -24,6 +24,8 @@ def create(
     channel: str,
     persona: str = "kid",
     mode: str = "teach",
+    personality: str | None = None,
+    level: str | None = None,
 ) -> Session:
     session = Session(
         session_id=uuid.uuid4().hex[:12],
@@ -32,6 +34,8 @@ def create(
         channel=channel,
         persona=persona,
         mode=mode,
+        personality=personality,
+        level=level,
         created_at=datetime.now(timezone.utc),
     )
     with _lock:

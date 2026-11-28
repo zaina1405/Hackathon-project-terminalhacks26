@@ -103,8 +103,25 @@ sentences a student could say out loud. If reference material is given, base \
 the points on it. Cover what someone would most likely be tested on."""
 
 
-def persona_prompt(persona: str) -> str:
-    return PERSONAS.get(persona, PERSONAS["kid"])
+PERSONALITY_STYLES = {
+    "curious": "You ask why about everything.",
+    "goofy": "You joke around a little and sometimes mix things up, then ask to be corrected.",
+    "skeptic": "You push back and ask for proof or an example before you believe a claim.",
+    "shy": "You are quiet and gentle, and you need things in small, simple steps.",
+    "examiner": "You ask short, precise, exam-style questions.",
+}
+LEVEL_STYLES = {
+    "kid": "Talk like a young child and only understand simple words.",
+    "highschool": "You know high-school basics, nothing more.",
+    "college": "You are a college student and want the details and the mechanism.",
+    "senior": "You are a patient older person who needs things said plainly and clearly.",
+}
+
+
+def persona_prompt(persona: str, personality: str | None = None, level: str | None = None) -> str:
+    extra = " ".join(x for x in (PERSONALITY_STYLES.get(personality or ""), LEVEL_STYLES.get(level or "")) if x)
+    base = PERSONAS.get(persona, PERSONAS["kid"])
+    return f"{base} {extra}" if extra else base
 
 
 def source_block(source_material: str | None) -> str:

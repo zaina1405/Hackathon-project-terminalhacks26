@@ -133,6 +133,18 @@ Response (`ScoreReport`). Calling it again returns the same report. Returns `400
 
 `GET /sessions` returns a list of these, newest first. To show a VoiceOS session live in the web app, poll it every second or two and show the newest session with `channel: "voiceos"`.
 
+## Voice controls
+
+Any `{session_id}` below (and in the endpoints above) can be `current` (or `latest`): the newest session. Voice assistants use this so nobody has to say an id.
+
+The start request also takes optional `personality` (`curious`, `goofy`, `skeptic`, `shy`, `examiner`) and `level` (`kid`, `highschool`, `college`, `senior`). They flavour how Sam talks. `skeptic` and `examiner` switch `persona` to `professor` unless `persona` is sent too.
+
+- `POST /sessions/{session_id}/persona` with `{ "persona": "professor" }` (and/or `personality`, `level`) switches Sam mid-session. Returns the `Session`.
+- `GET /sessions/latest/score` returns the newest `ScoreReport`, or `404` if nothing is scored yet. `GET /sessions/{id}/score` works for one session.
+- `POST /sessions/latest/quiz-gaps` ("quiz me on what I missed") starts a new session on the same topic in quiz mode, focused on the last score's gaps. Returns a `StartReply`.
+
+MCP tools for these: `switch_persona`, `get_last_score`, `quiz_me_on_gaps`.
+
 ## Health
 
 `GET /health` returns `{ "ok": true, "mock_llm": true, "model": "gpt-6-luna" }`.

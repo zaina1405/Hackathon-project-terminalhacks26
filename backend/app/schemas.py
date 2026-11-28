@@ -3,12 +3,15 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 Phase = Literal["learning", "quiz", "finished"]
 Channel = Literal["web", "voiceos"]
 # "kid": a curious 10-year-old. "professor": a skeptical professor who pushes back.
 Persona = Literal["kid", "professor"]
+# Finer persona controls the web app sends. Optional: they only flavour Sam's voice.
+Personality = Literal["curious", "goofy", "skeptic", "shy", "examiner"]
+Level = Literal["kid", "highschool", "college", "senior"]
 # "learn": the reply also carries a short lesson to read first. "teach": straight in.
 StartMode = Literal["learn", "teach"]
 
@@ -37,6 +40,15 @@ class StartSessionRequest(BaseModel):
     channel: Channel = "web"
     persona: Persona = "kid"
     mode: StartMode = "teach"
+    personality: Personality | None = None
+    level: Level | None = None
+
+    @model_validator(mode="after")
+    def _persona_from_personality(self):
+        # The web app picks a personality, not a persona. Skeptics and examiners push harder.
+        if self.personality in ("skeptic", "examiner") and "persona" not in self.model_fields_set:
+            self.persona = "professor"
+        return self
 
     @field_validator("topic")
     @classmethod
@@ -106,6 +118,8 @@ class Session(BaseModel):
     channel: Channel
     persona: Persona = "kid"
     mode: StartMode = "teach"
+    personality: Personality | None = None
+    level: Level | None = None
     phase: Phase = "learning"
     # How many hints have been given since the last teaching turn: 0 to 3.
     hint_level: int = 0
@@ -113,3 +127,10 @@ class Session(BaseModel):
     turns: list[Turn] = []
     score: ScoreReport | None = None
     created_at: datetime
+
+
+class PersonaRequest(BaseModel):
+    """Switch Sam mid-session. Send any of the three."""
+    persona: Persona | None = None
+    personality: Personality | None = None
+    level: Level | None = None

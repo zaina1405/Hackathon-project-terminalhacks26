@@ -2,7 +2,7 @@
 export type VoiceCommand =
   | { kind: "start"; topic: string; learn?: boolean }
   | { kind: "finish" }
-  | { kind: "draw" | "compare" | "quiz" | "report" | "simplify" | "new-topic" | "refuse-answer" | "brain" | "retry" | "ready" | "learn-first" | "hands-free-off" }
+  | { kind: "draw" | "compare" | "quiz" | "report" | "simplify" | "new-topic" | "refuse-answer" | "brain" | "retry" | "ready" | "learn-first" | "hands-free-off" | "hint" }
   | { kind: "say"; text: string };
 
 const FINISH = /^(?:fin(?:ish|sh)|end|stop|done)(?:\s+(?:it|this|up))?(?:\s+and\s+(?:score|grade)\s+me)?$/i;
@@ -24,6 +24,7 @@ export function parseVoiceCommand(raw: string, opts: { inSession: boolean }): Vo
   if (/^(?:stop listening|mic off)$/i.test(bare)) return { kind: "hands-free-off" };
   if (/^(?:show |open )?(?:sam'?s |the )?brain$/i.test(bare)) return { kind: "brain" };
   if (opts.inSession) {
+    if (/^(?:give me a |another |a )?hint(?: please)?$/i.test(bare) || /^i(?:'m| am) stuck$/i.test(bare)) return { kind: "hint" };
     if (/^(?:draw it|show (?:me )?the (?:diagram|drawing))$/i.test(bare)) return { kind: "draw" };
     if (/^(?:i'?m ready|i am ready|let'?s go|ready)$/i.test(bare)) return { kind: "ready" };
     if (/^show me the difference$/i.test(bare)) return { kind: "compare" };
