@@ -35,7 +35,6 @@ const sections: { h: string; p: string[] }[] = [
   ] },
   { h: "Voice", p: [
     "When you tap the mic, QuackBack uses your browser's built-in speech recognition. Depending on your browser, your voice may be sent to your browser maker (for example Google in Chrome) to turn it into text. Sam's spoken replies use your device's built-in voices.",
-    "If you use VoiceOS, what you say is handled by VoiceOS under its own privacy policy.",
   ] },
   { h: "Our study service", p: [
     "When QuackBack is connected to its study service, your topics, notes, uploaded files and what you teach are sent there so Sam can reply, ask questions and grade the session. That service may use an AI provider to generate Sam's replies.",

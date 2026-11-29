@@ -62,6 +62,5 @@
 - [x] Keep theme selection in Settings and closet only; verified both theme pickers and removed sidebar controls
 - [x] Add supporting homepage study photography and improve the copy; verified all images load, outfit switching, mobile navigation, no overflow, and demo entry
 - [x] Add browser-agent navigation, notebook/session lookup, and current-session/report reading; verified with a browser bridge, user-entered study flow, signed-out protection and hidden-target rejection
-- [x] Define the VoiceOS private backend integration contract in docs/voiceos-integration.md
-- [ ] Connect and verify actual VoiceOS browser and remote access — requires a compatible VoiceOS client and authenticated tools in the separately built backend
+- [x] Dropped VoiceOS: voice now runs in the browser (Web Speech API in, speechSynthesis out)
 - [x] Update landing copy: blank-slate hero line, curious-only sample questions, "Review your notes, then teach.", and a fourth method step about Sam's quiz

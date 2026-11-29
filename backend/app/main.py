@@ -1,7 +1,6 @@
-"""HTTP API for the web app and the VoiceOS MCP server. Run: uvicorn app.main:app --reload"""
+"""HTTP API for the web app. Run: uvicorn app.main:app --reload"""
 
 import logging
-from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import openai
@@ -13,7 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile
 
-from . import config, store, tutor, uploads, voice
+from . import config, store, tutor, uploads
 from .schemas import (
     MAX_SOURCE_CHARS,
     HintReply,
@@ -27,14 +26,7 @@ from .schemas import (
     Turn,
 )
 
-@asynccontextmanager
-async def _lifespan(_app: FastAPI):
-    # The VoiceOS tools at /mcp need their session manager running for the app's lifetime.
-    async with voice.running():
-        yield
-
-
-app = FastAPI(title="Teach-back tutor API", lifespan=_lifespan)
+app = FastAPI(title="Teach-back tutor API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=config.CORS_ORIGINS,
@@ -76,7 +68,7 @@ async def ai_failed(_request: Request, exc: Exception) -> JSONResponse:
 _START_FIELDS = {
     "topic": {"type": "string", "maxLength": 200},
     "source_material": {"type": "string", "maxLength": MAX_SOURCE_CHARS},
-    "channel": {"type": "string", "enum": ["web", "voiceos"], "default": "web"},
+    "channel": {"type": "string", "enum": ["web"], "default": "web"},
     "persona": {"type": "string", "enum": ["kid", "professor"], "default": "kid"},
     "mode": {"type": "string", "enum": ["learn", "teach"], "default": "teach"},
     "personality": {"type": "string", "enum": ["curious", "goofy", "skeptic", "shy", "examiner"]},
@@ -120,7 +112,7 @@ MAX_RECENT = store.MAX_SESSIONS
 
 
 def _get_or_404(session_id: str) -> Session:
-    # "current" means the newest session, so a voice assistant never has to say an id.
+    # "current" (or "latest") means the newest session.
     if session_id in CURRENT_IDS:
         session = store.active()
     else:
@@ -147,7 +139,7 @@ def health() -> dict:
 
 
 async def _start_body(request: Request) -> StartSessionRequest:
-    """Accept JSON (VoiceOS, scripts) or a multipart form with files (the web app)."""
+    """Accept JSON (scripts) or a multipart form with files (the web app)."""
     content_type = request.headers.get("content-type", "")
     try:
         if content_type.startswith(("multipart/form-data", "application/x-www-form-urlencoded")):
@@ -192,7 +184,7 @@ async def start_session(request: Request) -> StartReply:
 
 @app.get("/sessions", response_model=list[Session])
 def list_sessions() -> list[Session]:
-    """Most recent first. The web app can poll this to show a VoiceOS session live."""
+    """Most recent first."""
     return store.recent()
 
 
@@ -263,15 +255,6 @@ def delete_session(session_id: str) -> dict:
     return {"ok": True, "session_id": session.session_id}
 
 
-@app.post("/sessions/{session_id}/activate", response_model=Session)
-def activate_session(session_id: str) -> Session:
-    """"Continue in VoiceOS": voice commands (session id "current") now act on this session."""
-    session = store.activate(_get_or_404(session_id).session_id)
-    if session is None:
-        raise HTTPException(404, "Session not found")
-    return session
-
-
 @app.post("/sessions/{session_id}/persona", response_model=Session)
 def switch_persona(session_id: str, body: PersonaRequest) -> Session:
     """Switch Sam's persona, personality or level mid-session. Takes effect from the next reply."""
@@ -326,7 +309,3 @@ def quiz_gaps(session_id: str) -> StartReply:
         store.delete(session.session_id)
         raise
     return StartReply(**reply.model_dump())
-
-
-# VoiceOS remote integration: the MCP tools in voice.py, served at /mcp on this same app.
-app.router.routes.extend(voice.routes)

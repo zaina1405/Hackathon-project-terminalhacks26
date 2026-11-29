@@ -56,7 +56,7 @@ def parsed_response(parsed, refusal: str | None = None):
 def test_student_reply_sends_the_expected_request(real_calls, monkeypatch):
     monkeypatch.setattr(config, "STUDENT_EFFORT", "")
     calls = real_calls(FakeCompletions(response=chat_response("  Why is that?  ")))
-    session = store.create("Photosynthesis", "Chlorophyll absorbs light.", "voiceos")
+    session = store.create("Photosynthesis", "Chlorophyll absorbs light.", "web")
 
     assert tutor.student_reply(session) == "Why is that?"
 
@@ -145,7 +145,7 @@ def test_lesson_uses_the_model_output(real_calls):
 
 def test_student_prompt_uses_the_professor_persona(real_calls):
     calls = real_calls(FakeCompletions(response=chat_response("Define your terms.")))
-    session = store.create("Photosynthesis", None, "voiceos", persona="professor")
+    session = store.create("Photosynthesis", None, "web", persona="professor")
 
     tutor.student_reply(session)
 
@@ -154,7 +154,7 @@ def test_student_prompt_uses_the_professor_persona(real_calls):
 
 def test_hint_sends_the_level_kind_and_persona(real_calls):
     calls = real_calls(FakeCompletions(response=chat_response("What has to happen first?")))
-    session = store.create("Photosynthesis", None, "voiceos", persona="professor")
+    session = store.create("Photosynthesis", None, "web", persona="professor")
 
     assert tutor.hint(session, 1) == "What has to happen first?"
 

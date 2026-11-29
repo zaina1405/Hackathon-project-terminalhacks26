@@ -2,9 +2,8 @@ import { useNameCopy } from "@/lib/companion-name";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, Square, Send, Flag, Volume2, VolumeX, PanelRightClose, PanelRightOpen, PencilLine, RotateCw, Network, Radio, SlidersHorizontal, Bell, BellOff } from "lucide-react";
-// Whiteboard hidden for now: nothing reads the drawing yet. Uncomment to bring it back.
-// import { Whiteboard } from "@/components/app/Whiteboard";
+import { Mic, Square, Send, Flag, Volume2, VolumeX, PanelRightClose, PanelRightOpen, PencilLine, RotateCw, Network, SlidersHorizontal, Bell, BellOff } from "lucide-react";
+import { Whiteboard } from "@/components/app/Whiteboard";
 import { newRoom } from "@/lib/board-share";
 import { Duck, type DuckMood } from "@/components/app/Duck";
 import { Transcript } from "@/components/app/Transcript";
@@ -15,7 +14,7 @@ import { companionUtterance } from "@/lib/speech";
 import { CompanionVoiceSettings } from "@/components/app/CompanionVoiceSettings";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { activateSession, finish, getHint, getSession, teach, usingMock, type Phase, type Turn } from "@/lib/api";
+import { finish, getHint, getSession, teach, usingMock, type Phase, type Turn } from "@/lib/api";
 import { SamBrain } from "@/components/app/SamBrain";
 import { UnderstandingView } from "@/components/study/UnderstandingView";
 import { demoTeachingQuiz, factUsage } from "@/lib/session-learning";
@@ -83,7 +82,7 @@ function Teach() {
   const [voiceSettingsOpen, setVoiceSettingsOpen] = useState(false);
   const [panel, setPanel] = useState(true);
   useEffect(() => { const st = getSettings(); setVoiceOn(st.voiceOn); setPanel(st.showTranscript); }, []);
-  const [board, setBoard] = useState(false); // whiteboard hidden for now
+  const [board, setBoard] = useState(false);
   const [room] = useState(() => newRoom());
   const [micError, setMicError] = useState<string | null>(null);
   const [splash, setSplash] = useState(false);
@@ -131,7 +130,7 @@ function Teach() {
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>;
     const ok = Boolean(w["SpeechRecognition"] ?? w["webkitSpeechRecognition"]);
-    setCanListen(false); void ok; // Voice input comes from VoiceOS, not the browser mic.
+    setCanListen(ok);
     return () => { rec.current?.abort(); window.speechSynthesis?.cancel(); if (silence.current) clearTimeout(silence.current); };
   }, []);
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [turns]);
@@ -163,11 +162,6 @@ function Teach() {
     mutationFn: () => getHint(sessionId),
     onSuccess: (r) => { setPhase(r.phase); setTurns((x) => [...x, { role: "student", text: r.hint, at: nowIso() }]); speak(r.hint); },
   });
-  // Hand this session (and its notes) to VoiceOS, then watch it on the Live page.
-  const toVoice = useMutation({
-    mutationFn: () => activateSession(sessionId),
-    onSuccess: () => { window.speechSynthesis?.cancel(); navigate({ to: "/live" }); },
-  });
   const done = useMutation({
     mutationFn: async () => {
       await listSessions();
@@ -195,8 +189,7 @@ function Teach() {
     if (cmd.kind === "ready") { closeLesson(); return; }
     if (cmd.kind === "retry") { teachAgain.mutate(); return; }
     if (cmd.kind === "hands-free-off") { setHandsFree(false); return; }
-    // Whiteboard hidden: "draw it" now opens the diagram of what Sam understood instead.
-    // if (cmd.kind === "draw" || cmd.kind === "compare") { setBoard(true); setBoardView("understood"); setCompare(cmd.kind === "compare"); return; }
+    // "Draw it" opens the diagram of what Sam understood; the whiteboard has its own button.
     if (cmd.kind === "draw" || cmd.kind === "compare") { setInsights("diagram"); setCompare(cmd.kind === "compare"); return; }
     if (cmd.kind === "quiz") { setQuizShown(true); setInsights("quiz"); setSplash(true); playCue("splash"); speak("Let's test the waters! This time, quiz me on what you've taught."); return; }
     if (cmd.kind === "new-topic") { navigate({ to: "/app" }); return; }
@@ -310,11 +303,9 @@ function Teach() {
           </Button>
           <Button variant="ghost" size="icon" aria-label="Customize companion voice" title="Customize voice" onClick={() => { window.speechSynthesis?.cancel(); setSpeaking(false); setVoiceSettingsOpen(true); }}><SlidersHorizontal /></Button>
           <Button variant={insights ? "secondary" : "ghost"} size="icon" title={nameCopy("What Sam understood")} aria-label={nameCopy("What Sam understood")} aria-pressed={Boolean(insights)} onClick={() => setInsights((v) => v ? null : "diagram")}><Network /></Button>
-          <Button variant="outline" size="sm" disabled={toVoice.isPending || done.isPending} onClick={() => toVoice.mutate()} title="Keep teaching this session by voice. Then say “continue my session” in VoiceOS."><Radio /> Continue in VoiceOS</Button>
-          {/* Whiteboard hidden for now.
           <Button onClick={() => setBoard((b) => !b)} variant={board ? "secondary" : "ghost"} size="sm" aria-pressed={board} aria-label="Whiteboard" title={board ? "Hide whiteboard" : "Show whiteboard"}>
             <PencilLine /> Whiteboard
-          </Button> */}
+          </Button>
           <Button variant="ghost" size="icon" onClick={() => setPanel((p) => !p)} aria-label={panel ? "Hide transcript" : "Show transcript"} title={panel ? "Hide transcript" : "Show transcript"}
             className="hidden size-9 text-muted-foreground lg:grid">
             {panel ? <PanelRightClose className="size-4" /> : <PanelRightOpen className="size-4" />}
@@ -335,14 +326,13 @@ function Teach() {
             </div>
           </div>
           <SamBrain turns={turns} draft={caption} open={brainOpen} onToggle={setBrainOpen} usedBy={usingMock && quizShown ? factUsage(demoTeachingQuiz(turns)?.questions ?? []) : undefined} />
-          {/* Whiteboard hidden for now.
           {board && <div className="w-full max-w-4xl">
             <div role="tablist" aria-label="Whiteboard view" className="mb-2 flex gap-1">
               <Button role="tab" aria-selected={boardView === "draw"} size="sm" variant={boardView === "draw" ? "secondary" : "ghost"} onClick={() => setBoardView("draw")}>Draw</Button>
               <Button role="tab" aria-selected={boardView === "understood"} size="sm" variant={boardView === "understood" ? "secondary" : "ghost"} onClick={() => setBoardView("understood")}>{nameCopy("What Sam understood")}</Button>
             </div>
             {boardView === "draw" ? <Whiteboard share={room} sessionId={sessionId} className="w-full" /> : <UnderstandingView />}
-          </div>} */}
+          </div>}
           <LearningMeter turns={teacherTurns} busy={send.isPending} />
           {usingMock && quizShown && <DemoTeachingQuiz turns={turns} />}
           {insights && !(usingMock && insights === "quiz") && <SessionInsights topic={session.data?.topic ?? "This topic"} turns={turns} notes={session.data?.source_material ?? null} tab={insights} onTab={(tab) => { setInsights(tab); if (tab === "quiz") setQuizShown(true); }} compare={compare} />}
@@ -358,7 +348,6 @@ function Teach() {
           <p role="status" className="text-sm text-muted-foreground">{status}</p>
           {micError && <p className="mt-2 text-sm text-destructive">{micError}</p>}
           {send.error && <p className="mt-2 text-sm text-destructive">{nameCopy("Sam")} didn't hear that: {send.error.message}</p>}
-          {toVoice.error && <p className="mt-2 text-sm text-destructive">Couldn't hand off to VoiceOS: {toVoice.error.message}</p>}
           {askHint.error && <p className="mt-2 text-sm text-destructive">Couldn't get a hint: {askHint.error.message}</p>}
           {done.error && <p className="mt-2 text-sm text-destructive">Couldn't grade yet: {done.error.message}</p>}
         </section>

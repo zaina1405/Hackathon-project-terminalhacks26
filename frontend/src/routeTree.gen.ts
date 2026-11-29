@@ -15,7 +15,6 @@ import { Route as BoardRouteImport } from './routes/board'
 import { Route as ClosetRouteImport } from './routes/closet'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as FriendsRouteImport } from './routes/friends'
-import { Route as LiveRouteImport } from './routes/live'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -52,11 +51,6 @@ const CookiesRoute = CookiesRouteImport.update({
 const FriendsRoute = FriendsRouteImport.update({
   id: '/friends',
   path: '/friends',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LiveRoute = LiveRouteImport.update({
-  id: '/live',
-  path: '/live',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -102,7 +96,6 @@ export interface FileRoutesByFullPath {
   '/closet': typeof ClosetRoute
   '/cookies': typeof CookiesRoute
   '/friends': typeof FriendsRoute
-  '/live': typeof LiveRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
@@ -118,7 +111,6 @@ export interface FileRoutesByTo {
   '/closet': typeof ClosetRoute
   '/cookies': typeof CookiesRoute
   '/friends': typeof FriendsRoute
-  '/live': typeof LiveRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
@@ -135,7 +127,6 @@ export interface FileRoutesById {
   '/closet': typeof ClosetRoute
   '/cookies': typeof CookiesRoute
   '/friends': typeof FriendsRoute
-  '/live': typeof LiveRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
@@ -153,7 +144,6 @@ export interface FileRouteTypes {
     | '/closet'
     | '/cookies'
     | '/friends'
-    | '/live'
     | '/login'
     | '/privacy'
     | '/settings'
@@ -169,7 +159,6 @@ export interface FileRouteTypes {
     | '/closet'
     | '/cookies'
     | '/friends'
-    | '/live'
     | '/login'
     | '/privacy'
     | '/settings'
@@ -185,7 +174,6 @@ export interface FileRouteTypes {
     | '/closet'
     | '/cookies'
     | '/friends'
-    | '/live'
     | '/login'
     | '/privacy'
     | '/settings'
@@ -202,7 +190,6 @@ export interface RootRouteChildren {
   ClosetRoute: typeof ClosetRoute
   CookiesRoute: typeof CookiesRoute
   FriendsRoute: typeof FriendsRoute
-  LiveRoute: typeof LiveRoute
   LoginRoute: typeof LoginRoute
   PrivacyRoute: typeof PrivacyRoute
   SettingsRoute: typeof SettingsRoute
@@ -254,13 +241,6 @@ declare module '@tanstack/react-router' {
       path: '/friends'
       fullPath: '/friends'
       preLoaderRoute: typeof FriendsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/live': {
-      id: '/live'
-      path: '/live'
-      fullPath: '/live'
-      preLoaderRoute: typeof LiveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -322,7 +302,6 @@ const rootRouteChildren: RootRouteChildren = {
   ClosetRoute: ClosetRoute,
   CookiesRoute: CookiesRoute,
   FriendsRoute: FriendsRoute,
-  LiveRoute: LiveRoute,
   LoginRoute: LoginRoute,
   PrivacyRoute: PrivacyRoute,
   SettingsRoute: SettingsRoute,

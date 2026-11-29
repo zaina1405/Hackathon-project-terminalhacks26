@@ -171,7 +171,7 @@ def key_points(text: str, max_points: int = 4) -> list[str]:
     return points
 
 
-# Mock mode: lets the frontend and VoiceOS wiring be built and demoed without an API key.
+# Mock mode: lets the frontend be built and demoed without an API key.
 
 _MOCK_QUESTIONS = [
     "Oh cool, I've never really gotten {topic}. Where should we start?",

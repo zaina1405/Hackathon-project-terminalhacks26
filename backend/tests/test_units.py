@@ -38,7 +38,7 @@ def test_store_drops_the_oldest_sessions_past_the_cap():
 
 def test_recent_returns_newest_first_and_honours_the_limit():
     first = store.create("First", None, "web").session_id
-    second = store.create("Second", None, "voiceos").session_id
+    second = store.create("Second", None, "web").session_id
 
     assert [s.session_id for s in store.recent(limit=2)] == [second, first]
     assert [s.session_id for s in store.recent(limit=1)] == [second]

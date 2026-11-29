@@ -6,7 +6,7 @@ export function useTopicMic(onText: (text: string) => void, language: string) {
   const active = useRef<Recognition | null>(null);
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>;
-    setSupported(false); // Voice input comes from VoiceOS; the browser mic is off.
+    setSupported(Boolean(w["SpeechRecognition"] ?? w["webkitSpeechRecognition"]));
     return () => active.current?.abort();
   }, []);
   const toggle = () => {

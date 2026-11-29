@@ -21,7 +21,7 @@ it("recognises every hands-free command", () => {
   expect(parseVoiceCommand("teach it again", s).kind).toBe("retry");
   expect(parseVoiceCommand("end session", s).kind).toBe("finish");
   expect(parseVoiceCommand("I'm ready", s).kind).toBe("ready");
-  expect(parseVoiceCommand("Hey VoiceOS, teach Sam photosynthesis", { inSession: false })).toEqual({ kind: "start", topic: "photosynthesis" });
+  expect(parseVoiceCommand("Hey Sam, teach photosynthesis", { inSession: false })).toEqual({ kind: "start", topic: "photosynthesis" });
   expect(parseVoiceCommand("start a session", { inSession: false }).kind).toBe("new-topic");
   expect(parseVoiceCommand("learn it first cell division", { inSession: false })).toEqual({ kind: "start", topic: "cell division", learn: true });
 });

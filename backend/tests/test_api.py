@@ -37,9 +37,8 @@ def test_start_strips_topic_and_keeps_source_material(client):
     assert session["source_material"] == "Chlorophyll absorbs light."
 
 
-def test_voiceos_channel_is_recorded(client):
-    reply = start(client, channel="voiceos")
-    assert client.get(f"/sessions/{reply['session_id']}").json()["channel"] == "voiceos"
+def test_voiceos_channel_is_gone(client):
+    assert client.post("/sessions", json={"topic": "T", "channel": "voiceos"}).status_code == 422
 
 
 @pytest.mark.parametrize("body", [{}, {"topic": ""}, {"topic": "   "}, {"topic": "x" * 201}])
