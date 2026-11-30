@@ -1,6 +1,6 @@
-# Hackathon-project-terminalhacks26
+# Quackback
 
-Our project for TerminalHacks26.
+Learn by teaching Sam, a confused duck student who asks the hard questions.
 
 ## The pitch
 
@@ -96,7 +96,7 @@ Full shapes and examples: [docs/API.md](docs/API.md).
 | **Tutor backend A** | `prompts.py` and `tutor.py`: Sam's persona, quiz mode, keeping replies short for voice |
 | **Tutor backend B** | Scoring rubric and the report shape |
 | **Data / auth** | Persisting sessions (Supabase), user accounts, session history and progress over time |
-| **Demo / pitch** | Demo script, test topics, slides, and talking to the edtech sponsors |
+| **Demo / pitch** | Demo script, test topics, slides, and user testing |
 
 ## Ideas after the MVP
 
