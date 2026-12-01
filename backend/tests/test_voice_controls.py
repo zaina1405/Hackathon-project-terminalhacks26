@@ -1,4 +1,4 @@
-"""Extra voice controls: current-session alias, persona switch, last score, quiz the gaps."""
+"""Extra session controls: current-session alias, persona switch, last score, quiz the gaps."""
 
 
 def _taught(client, **extra):
@@ -38,14 +38,3 @@ def test_delete_session(client):
     assert client.get(f"/sessions/{sid}").status_code == 404
     assert client.delete(f"/sessions/{sid}").status_code == 404
 
-
-def test_activate_makes_it_current(client):
-    old = _taught(client)
-    _taught(client)  # newer session
-    assert client.post(f"/sessions/{old}/activate").json()["voice_active"] is True
-    assert client.get("/sessions/current").json()["session_id"] == old
-    client.post("/sessions/current/turns", json={"text": "Chlorophyll is green."})
-    assert client.get(f"/sessions/{old}").json()["turns"][-2]["text"] == "Chlorophyll is green."
-    # Starting a new session makes the new one current again.
-    new = client.post("/sessions", json={"topic": "Cells"}).json()["session_id"]
-    assert client.get("/sessions/current").json()["session_id"] == new

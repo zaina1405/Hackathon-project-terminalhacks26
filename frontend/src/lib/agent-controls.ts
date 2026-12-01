@@ -3,7 +3,7 @@ import type { User } from "@/lib/auth";
 
 export const agentPages = {
   home: "/", dashboard: "/app", closet: "/closet", friends: "/friends",
-  live: "/live", settings: "/settings", privacy: "/privacy", cookies: "/cookies",
+  settings: "/settings", privacy: "/privacy", cookies: "/cookies",
 } as const;
 
 export function requireToolUser(user: User | null | undefined) {
@@ -11,7 +11,7 @@ export function requireToolUser(user: User | null | undefined) {
 }
 
 export function agentDestination(page: unknown) {
-  if (typeof page !== "string" || !Object.hasOwn(agentPages, page)) throw new Error("Unknown page. Use home, dashboard, closet, friends, live, settings, privacy, or cookies.");
+  if (typeof page !== "string" || !Object.hasOwn(agentPages, page)) throw new Error("Unknown page. Use home, dashboard, closet, friends, settings, privacy, or cookies.");
   return agentPages[page as keyof typeof agentPages];
 }
 

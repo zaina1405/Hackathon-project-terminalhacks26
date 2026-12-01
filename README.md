@@ -1,6 +1,6 @@
-# Hackathon-project-terminalhacks26
+# Quackback
 
-Our project for TerminalHacks26 (theme: bring VoiceOS into a web app).
+Learn by teaching Sam, a confused duck student who asks the hard questions.
 
 ## The pitch
 
@@ -11,30 +11,19 @@ You pick a topic and start talking. **Sam**, an AI playing a curious but confuse
 ## MVP loop
 
 1. **Pick a topic** (and optionally paste your notes or upload notes files), and pick who's listening: a **curious 10-year-old** or a **skeptical professor**.
-2. **Teach by voice** through VoiceOS, or type in the web app.
+2. **Teach by voice or text** in the web app. The mic uses the browser's built-in speech recognition, and Sam talks back with the browser's speech synthesis, so voice is free.
 3. **Sam asks questions.** After a few turns Sam switches to quiz mode and tests you. Stuck? Ask for a hint and it escalates: a nudge, then the missing concept, then the answer.
 4. **Finish** and get a report: overall score, accuracy, completeness, handling questions, strengths, and gaps with quotes plus a short fix for each.
 
 ## How it fits together
 
 ```
- VoiceOS (desktop voice layer)          Web app (Lovable / OpenDesign)
-   │ speech → MCP tool calls                │ fetch()
-   ▼                                        ▼
- backend/app/voice.py (/mcp) ─ HTTP ──► backend/app (FastAPI) ───► OpenAI API
-   start_teaching / teach /                 sessions, Sam's replies,
-   get_hint / finish_and_score              hints, scoring
+ Web app (Lovable): mic (Web Speech API) + text box, Sam speaks via speechSynthesis
+   │ fetch()
+   ▼
+ backend/app (FastAPI) ───► OpenAI API
+   sessions, Sam's replies, hints, scoring
 ```
-
-Both the voice path and the web path hit the same API, so a session started by voice shows up live in the web app (it polls `GET /sessions`).
-
-### About VoiceOS (please read)
-
-From VoiceOS's public docs, VoiceOS is a **desktop app** (Mac, and Windows per their blog) and third-party integrations are **MCP servers** it launches. It turns speech into tool calls and reads the results back. I didn't find a browser SDK, so "VoiceOS in a web app" here means VoiceOS drives the session by voice and the web app is the dashboard (live transcript plus score report).
-
-- Build guide: https://www.voiceos.com/guide/build-mcp-integration
-- Docs: https://docs.voiceos.com/
-- To connect: the backend serves the VoiceOS tools at `/mcp` (a remote integration), so in VoiceOS add a custom integration with `https://<your-backend>/mcp`. Running `backend/voiceos_mcp.py` locally over stdio also works. Steps: [docs/DEPLOY.md](docs/DEPLOY.md#4-connect-voiceos-5-min)
 
 ## Repo layout
 
@@ -42,7 +31,6 @@ From VoiceOS's public docs, VoiceOS is a **desktop app** (Mac, and Windows per t
 backend/
   app/
     main.py       HTTP API (FastAPI)
-    voice.py      VoiceOS tools (MCP), served at /mcp
     tutor.py      OpenAI calls: Sam's replies, hints, the lesson and the scoring
     prompts.py    Sam's personas and the grading rubric (tune these!)
     schemas.py    request and response models
@@ -50,7 +38,6 @@ backend/
     store.py      in-memory sessions (swap for Supabase later)
     config.py     env settings
   tests/          pytest suite (mock mode, no key needed)
-  voiceos_mcp.py  VoiceOS tools over stdio (local option; the hosted ones are at /mcp)
   requirements.txt
 frontend/         Lovable web app (TanStack Start + Vite). Backend calls live in src/lib/api.ts
 brand/            Quackback logo files
@@ -96,7 +83,7 @@ To expose the backend to a Lovable preview, use a tunnel (for example `ngrok htt
 | POST | `/sessions/{id}/hint` | Escalating hint: nudge, then the missing concept, then the answer. |
 | POST | `/sessions/{id}/finish` | End and grade. Returns the score report. |
 | GET | `/sessions/{id}` | Full transcript and status. |
-| GET | `/sessions` | Recent sessions, newest first (for the live VoiceOS view). |
+| GET | `/sessions` | Recent sessions, newest first. |
 | GET | `/health` | Up check and whether mock mode is on. |
 
 Full shapes and examples: [docs/API.md](docs/API.md).
@@ -105,11 +92,11 @@ Full shapes and examples: [docs/API.md](docs/API.md).
 
 | Role | Owns |
 | --- | --- |
-| **Frontend** | Lovable / OpenDesign: topic picker, live transcript, score report page, browser-speech fallback |
+| **Frontend** | Lovable / OpenDesign: topic picker, live transcript, score report page, browser voice |
 | **Tutor backend A** | `prompts.py` and `tutor.py`: Sam's persona, quiz mode, keeping replies short for voice |
-| **Tutor backend B** | Scoring rubric, the report shape, and the VoiceOS MCP server end to end |
+| **Tutor backend B** | Scoring rubric and the report shape |
 | **Data / auth** | Persisting sessions (Supabase), user accounts, session history and progress over time |
-| **Demo / pitch** | Demo script, test topics, slides, and talking to the VoiceOS and edtech sponsors |
+| **Demo / pitch** | Demo script, test topics, slides, and user testing |
 
 ## Ideas after the MVP
 

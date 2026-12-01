@@ -29,18 +29,9 @@ Open your project in Lovable and send this message in the chat, with your real a
 
 Then open the preview, start a session, and check that the "Demo mode: sample replies" note is gone.
 
-## 4. Connect VoiceOS (5 min)
+## 4. Voice
 
-The backend also serves the VoiceOS plug-in, at your backend address plus `/mcp`, for example `https://quackback-backend.onrender.com/mcp`.
-
-1. Install VoiceOS from https://www.voiceos.com and sign in.
-2. Open **Settings → Integrations → Custom Integrations → Add**.
-3. Name it **Quackback**. If it asks for a **URL** (a remote integration), paste your `/mcp` address. That's it.
-4. If it only asks for a **command** instead, use the local version: download the repo (green **Code** button, **Download ZIP**), run `pip3 install "mcp<2" httpx` once in Terminal, and use this command with your real paths:
-   `env TUTOR_API_URL=https://quackback-backend.onrender.com python3 /PATH/TO/backend/voiceos_mcp.py`
-5. Say to VoiceOS: *"Teach Sam photosynthesis."* Sam should answer out loud, and the session shows up on the website's Live VoiceOS page.
-
-Voice commands that work: "Teach Sam <topic>", "Teach Sam <topic>, push me hard" (professor), "Give me a hint", "I'm done, score me".
+Nothing to set up. Voice runs in the browser: the mic button uses the browser's built-in speech recognition (Chrome, Edge and Safari), and Sam's replies are read out with the device's own voices. It costs nothing. In browsers without speech recognition, such as Firefox, people type instead.
 
 ## Good to know
 

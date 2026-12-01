@@ -8,7 +8,7 @@ Bodies are JSON everywhere except `POST /sessions`, which accepts **either** JSO
 
 `POST /sessions`
 
-JSON (curl, the MCP server, scripts):
+JSON (curl, scripts):
 
 ```json
 { "topic": "Photosynthesis", "source_material": "optional notes...", "channel": "web", "persona": "kid", "mode": "teach" }
@@ -21,7 +21,7 @@ JSON (curl, the MCP server, scripts):
 | `topic` | yes | Up to 200 characters. |
 | `source_material` | no | The notes box. Up to 50,000 characters. |
 | `files` | no | Repeatable. Text files (`.txt`, `.md`, `.csv`, `.json`, `.html`, `.tex`, `.rtf`) and PDFs are read and added to the source material. Other files, such as images and slides, are skipped. |
-| `channel` | no | `"web"` (default) or `"voiceos"` (the MCP server sends this). |
+| `channel` | no | `"web"` (default, and the only value now). |
 | `persona` | no | `"kid"` (default): a curious 10-year-old. `"professor"`: a skeptical professor who pushes back harder. |
 | `mode` | no | `"teach"` (default) goes straight to teaching. `"learn"` also returns a short lesson to read first. |
 
@@ -131,22 +131,19 @@ Response (`ScoreReport`). Calling it again returns the same report. Returns `400
 
 `role: "teacher"` is the user. `role: "student"` is Sam. `hint_level` is the current hint escalation, 0 to 3 (it resets on each teaching turn).
 
-`GET /sessions` returns a list of these, newest first. To show a VoiceOS session live in the web app, poll it every second or two and show the newest session with `channel: "voiceos"`.
+`GET /sessions` returns a list of these, newest first.
 
-## Voice controls
+## Session controls
 
-Any `{session_id}` below (and in the endpoints above) can be `current` (or `latest`): the active voice session. That is the one marked with `POST /sessions/{id}/activate` ("Continue in VoiceOS" in the web app), or otherwise the newest session. Starting a session makes it the active one. `Session` has `voice_active: true` on it. Voice assistants use this so nobody has to say an id.
+Any `{session_id}` below (and in the endpoints above) can be `current` (or `latest`): the newest session.
 
 - `DELETE /sessions/{session_id}` deletes a session from history. Returns `{ "ok": true, "session_id": "..." }`.
-- `POST /sessions/{session_id}/activate` makes it the active voice session. Returns the `Session`.
 
 The start request also takes optional `personality` (`curious`, `goofy`, `skeptic`, `shy`, `examiner`) and `level` (`kid`, `highschool`, `college`, `senior`). They flavour how Sam talks. `skeptic` and `examiner` switch `persona` to `professor` unless `persona` is sent too.
 
 - `POST /sessions/{session_id}/persona` with `{ "persona": "professor" }` (and/or `personality`, `level`) switches Sam mid-session. Returns the `Session`.
 - `GET /sessions/latest/score` returns the newest `ScoreReport`, or `404` if nothing is scored yet. `GET /sessions/{id}/score` works for one session.
 - `POST /sessions/latest/quiz-gaps` ("quiz me on what I missed") starts a new session on the same topic in quiz mode, focused on the last score's gaps. Returns a `StartReply`.
-
-MCP tools for these: `switch_persona`, `get_last_score`, `quiz_me_on_gaps`, and `continue_session` (picks up the active session from the website).
 
 ## Health
 

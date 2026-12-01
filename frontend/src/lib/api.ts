@@ -2,7 +2,7 @@
 // Set VITE_API_URL to the backend URL. Without it, an in-browser mock is used.
 import { companionCopy } from "./companion-name";
 export type Phase = "learning" | "quiz" | "finished";
-export type Channel = "web" | "voiceos";
+export type Channel = "web";
 
 export interface StudentReply { session_id: string; student_message: string; turn_count: number; phase: Phase }
 export interface Gap { quote: string; issue: string; fix: string }
@@ -14,8 +14,6 @@ export interface Turn { role: "teacher" | "student"; text: string; at: string }
 export interface Session {
   session_id: string; topic: string; source_material: string | null; channel: Channel;
   phase: Phase; turns: Turn[]; score: ScoreReport | null; created_at: string;
-  /** The session VoiceOS commands act on. */
-  voice_active?: boolean;
 }
 
 import { API_BASE_URL } from "./config";
@@ -192,14 +190,6 @@ export async function deleteSession(id: string): Promise<void> {
   if (BASE) { await http(`/sessions/${id}`, { method: "DELETE" }); return; }
   restoreMock();
   mockSessions.delete(id);
-  saveMock();
-}
-
-/** "Continue in VoiceOS": voice commands now act on this session. */
-export async function activateSession(id: string): Promise<void> {
-  if (BASE) { await http(`/sessions/${id}/activate`, { method: "POST" }); return; }
-  restoreMock();
-  mockSessions.forEach((s) => { s.voice_active = s.session_id === id; });
   saveMock();
 }
 

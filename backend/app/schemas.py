@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 Phase = Literal["learning", "quiz", "finished"]
-Channel = Literal["web", "voiceos"]
+Channel = Literal["web"]
 # "kid": a curious 10-year-old. "professor": a skeptical professor who pushes back.
 Persona = Literal["kid", "professor"]
 # Finer persona controls the web app sends. Optional: they only flavour Sam's voice.
@@ -36,7 +36,7 @@ class StartSessionRequest(BaseModel):
     topic: str = Field(..., min_length=1, max_length=MAX_TOPIC_CHARS, examples=["Photosynthesis"])
     # Optional: notes or a syllabus snippet the student should be quizzed against.
     source_material: str | None = Field(default=None, max_length=MAX_SOURCE_CHARS)
-    # Who is driving the session. "voiceos" when it comes in through the MCP server.
+    # Where the session came from. Only the web app for now.
     channel: Channel = "web"
     persona: Persona = "kid"
     mode: StartMode = "teach"
@@ -123,8 +123,6 @@ class Session(BaseModel):
     phase: Phase = "learning"
     # How many hints have been given since the last teaching turn: 0 to 3.
     hint_level: int = 0
-    # True for the one session voice commands act on ("Continue in VoiceOS" sets it).
-    voice_active: bool = False
     lesson: Lesson | None = None
     turns: list[Turn] = []
     score: ScoreReport | None = None

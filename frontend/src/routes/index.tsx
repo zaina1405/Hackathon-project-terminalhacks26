@@ -12,7 +12,7 @@ import nightNotesPhoto from "@/assets/duck-biology-notes-night.jpg";
 import nightStudyPhoto from "@/assets/rubber-duck-study-night.jpg";
 import { setLandingDark, useLandingDark } from "@/lib/landing-theme";
 import { TeachingLoop } from "@/components/landing/TeachingLoop";
-import { VoiceOSSection } from "@/components/landing/VoiceOSSection";
+import { VoiceSection } from "@/components/landing/VoiceSection";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -97,7 +97,7 @@ function Landing() {
           <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">02 / A study session</p>
           <div className="mt-6 grid items-start gap-10 lg:grid-cols-[.9fr_1.1fr]">
              <div><h2 className="max-w-md text-3xl font-semibold leading-tight md:text-4xl">One topic.<br />A curious beginner.</h2><p className="mt-4 max-w-md leading-relaxed text-muted-foreground">Start with the concept you keep coming back to. Review your notes, then teach. There’s room to think, sketch, and try again.</p>
-               <ul className="mt-7 space-y-5">{[{icon:Paperclip,title:"Start with your notes",text:"Bring a chapter, a PDF, or the slides from today’s lecture."},/* Whiteboard hidden for now: {icon:PencilLine,title:"Draw the missing link",text:"Use the whiteboard when a diagram says it better."}, */{icon:Volume2,title:"Find your rhythm",text:"Speak or type, and choose a voice that feels right."}].map((item)=><li key={item.title} className="flex gap-3"><item.icon className="mt-1 size-4 shrink-0 text-pond"/><div><p className="text-sm font-semibold">{item.title}</p><p className="mt-1 text-sm text-muted-foreground">{item.text}</p></div></li>)}</ul>
+               <ul className="mt-7 space-y-5">{[{icon:Paperclip,title:"Start with your notes",text:"Bring a chapter, a PDF, or the slides from today’s lecture."},{icon:PencilLine,title:"Draw the missing link",text:"Use the whiteboard when a diagram says it better."},{icon:Volume2,title:"Find your rhythm",text:"Speak or type, and choose a voice that feels right."}].map((item)=><li key={item.title} className="flex gap-3"><item.icon className="mt-1 size-4 shrink-0 text-pond"/><div><p className="text-sm font-semibold">{item.title}</p><p className="mt-1 text-sm text-muted-foreground">{item.text}</p></div></li>)}</ul>
             </div>
             <div className="overflow-hidden rounded-lg border border-border bg-card">
               <div className="flex items-center justify-between border-b border-border px-5 py-4"><div><p className="text-sm font-semibold">Photosynthesis</p><p className="mt-1 text-xs text-muted-foreground">Example conversation</p></div><DuckMark className="size-9" /></div>
@@ -108,7 +108,7 @@ function Landing() {
         </div>
       </section>
 
-      <VoiceOSSection />
+      <VoiceSection />
 
       <section id="companion" className="scroll-mt-6 border-y border-border">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-12 md:grid-cols-2 md:px-8 md:py-16">
@@ -120,6 +120,6 @@ function Landing() {
       <section className="bg-primary/15"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-8 px-5 py-12 md:px-8 md:py-16"><div><p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Your next study session</p><h2 className="mt-3 text-3xl font-semibold">What will you explain today?</h2></div><Button size="lg" onClick={tryDemo}>Start a demo<ArrowRight /></Button></div></section>
     </main>
 
-    <footer className="border-t border-border"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-5 py-7 md:px-8"><Link to="/" className="flex items-center gap-2 text-sm font-semibold"><DuckMark className="size-7"/>QuackBack</Link><p className="text-xs text-muted-foreground">Built for TerminalHacks26 · VoiceOS</p><nav aria-label="Footer" className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground"><Link to="/privacy" className="hover:text-foreground">Privacy</Link><Link to="/cookies" className="hover:text-foreground">Cookies</Link><Button variant="link" size="sm" onClick={openCookieSettings} className="h-auto p-0 text-xs text-muted-foreground">Cookie settings</Button></nav></div></footer>
+    <footer className="border-t border-border"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-5 py-7 md:px-8"><Link to="/" className="flex items-center gap-2 text-sm font-semibold"><DuckMark className="size-7"/>QuackBack</Link><nav aria-label="Footer" className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground"><Link to="/privacy" className="hover:text-foreground">Privacy</Link><Link to="/cookies" className="hover:text-foreground">Cookies</Link><Button variant="link" size="sm" onClick={openCookieSettings} className="h-auto p-0 text-xs text-muted-foreground">Cookie settings</Button></nav></div></footer>
   </div>;
 }

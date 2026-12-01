@@ -3,8 +3,7 @@
 - [x] Small-screen session/quiz/report layout, captions for spoken lines, focus states, contrast, sound mute toggle, voice speed
 - [x] studyService.ts: respond/getBrain/runQuiz/getDiagram with types, single API base config, live call with scripted fallback (no UI change)
 - [x] Settings Connection indicator (Live AI vs Demo mode) and a dev test page calling each service function
-- [x] 'Demo mode' badge on the session screen; 'Preview' labels on Friends and VoiceOS
-- [x] Landing 'Works with VoiceOS' section: headline, three example commands, illustration, Coming soon labels
+- [x] 'Demo mode' badge on the session screen; 'Preview' label on Friends
 - [x] Hands-free core flow by voice: start, topic, explain, draw, quiz, report, retry; audit and fix click-only steps
 - [x] Teaching Score: 'How is this scored?' popover and green/yellow/red concept breakdown
 - [x] Voice bar: draw it, quiz me, show Sam's brain, show my report, teach it again, end session; listening indicator, recognized-command display, fallbacks
@@ -17,7 +16,7 @@
 - [x] Clarify landing-page blank-slate learning, curious example questions, and quiz method
 - [x] Add a three-question scripted recall demo quiz with exact explanation evidence, a deliberate incomplete answer, and Teaching Score; factual gap diagnosis remains blocked on the separate study service
 - [x] Add a collapsible transcript-only Sam's brain panel to teaching and Live, including interim speech
-- [x] Add persistent voice-command hints, core voice actions, and listening indicator; verified browser speech with a recognition stub, not an actual VoiceOS client
+- [x] Add persistent voice-command hints, core voice actions, and listening indicator; verified browser speech with a recognition stub
 - [x] Add lesson-first teaching for individual gaps and full gap revision; verified lesson persistence, practice replies, and mobile fit
 - [x] Review GitHub repo and align frontend with its API
 - [x] Redesign: duck mascot, bold colors, app sidebar, voice-first teach screen
@@ -62,6 +61,5 @@
 - [x] Keep theme selection in Settings and closet only; verified both theme pickers and removed sidebar controls
 - [x] Add supporting homepage study photography and improve the copy; verified all images load, outfit switching, mobile navigation, no overflow, and demo entry
 - [x] Add browser-agent navigation, notebook/session lookup, and current-session/report reading; verified with a browser bridge, user-entered study flow, signed-out protection and hidden-target rejection
-- [x] Define the VoiceOS private backend integration contract in docs/voiceos-integration.md
-- [ ] Connect and verify actual VoiceOS browser and remote access — requires a compatible VoiceOS client and authenticated tools in the separately built backend
+- [x] Voice runs in the browser (Web Speech API in, speechSynthesis out)
 - [x] Update landing copy: blank-slate hero line, curious-only sample questions, "Review your notes, then teach.", and a fourth method step about Sam's quiz

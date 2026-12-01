@@ -2,7 +2,7 @@ import { useNameCopy } from "@/lib/companion-name";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LayoutDashboard, Radio, Plus, LogOut, Shirt, Settings, Users, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { LayoutDashboard, Plus, LogOut, Shirt, Settings, Users, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useLook } from "@/lib/duck";
 import { signOut, useUser } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -21,7 +21,6 @@ const nav = [
   { to: "/app", label: "Dashboard", icon: LayoutDashboard },
   { to: "/closet", label: "Sam's closet", icon: Shirt },
   { to: "/friends", label: "Friends", icon: Users, preview: true },
-  { to: "/live", label: "Live VoiceOS", icon: Radio, preview: true },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
@@ -31,8 +30,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   useWebMCP({
     name: "navigate_page",
-    description: "Navigate QuackBack to home, dashboard, closet, friends, live, settings, privacy, or cookies. Protected pages still require sign-in or demo access.",
-    inputSchema: { type: "object", properties: { page: { type: "string", enum: ["home", "dashboard", "closet", "friends", "live", "settings", "privacy", "cookies"], description: "Destination page." } }, required: ["page"], additionalProperties: false },
+    description: "Navigate QuackBack to home, dashboard, closet, friends, settings, privacy, or cookies. Protected pages still require sign-in or demo access.",
+    inputSchema: { type: "object", properties: { page: { type: "string", enum: ["home", "dashboard", "closet", "friends", "settings", "privacy", "cookies"], description: "Destination page." } }, required: ["page"], additionalProperties: false },
     execute: ({ page }: { page: string }) => runWebMCPTool("navigate_page", async () => { await navigate({ to: agentDestination(page) }); return "Navigation completed."; }),
   });
   const path = useRouterState({ select: (s) => s.location.pathname });

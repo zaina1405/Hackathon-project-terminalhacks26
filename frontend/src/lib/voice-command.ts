@@ -1,4 +1,4 @@
-// Turns a typed/said line into a VoiceOS command. Pure so it can be tested without a session.
+// Turns a typed/said line into a voice command. Pure so it can be tested without a session.
 export type VoiceCommand =
   | { kind: "start"; topic: string; learn?: boolean }
   | { kind: "finish" }
@@ -35,9 +35,9 @@ export function parseVoiceCommand(raw: string, opts: { inSession: boolean }): Vo
   }
   if (!opts.inSession) {
     if (/^(?:learn it first|learn first)\s+(.+)$/i.test(bare)) return { kind: "start", topic: bare.replace(/^(?:learn it first|learn first)\s+/i, ""), learn: true };
-    const session = /^(?:hey\s+(?:voiceos|voice os|sam)[,!\s]+)?(?:start|begin|new)\s+(?:a\s+)?(?:new\s+)?session(?:\s+(?:on|about)\s+(.+))?$/i.exec(bare);
+    const session = /^(?:hey\s+sam[,!\s]+)?(?:start|begin|new)\s+(?:a\s+)?(?:new\s+)?session(?:\s+(?:on|about)\s+(.+))?$/i.exec(bare);
     if (session) return session[1] ? { kind: "start", topic: session[1].trim() } : { kind: "new-topic" };
-    const plain = bare.replace(/^hey\s+(?:voiceos|voice os)[,!\s]+/i, "").replace(/^teach\s+sam\s+/i, "teach ");
+    const plain = bare.replace(/^hey\s+sam[,!\s]+/i, "").replace(/^teach\s+sam\s+/i, "teach ");
     const topic = START.exec(plain)?.[1]?.trim() ?? TEACH_ME.exec(plain)?.[1]?.trim();
     if (topic) return { kind: "start", topic };
   }
